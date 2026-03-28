@@ -1,12 +1,14 @@
 import { NextPage } from 'next';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { Button, PasswordInput, Stack, Text, Title } from '@mantine/core';
+import { Button, PasswordInput, Stack, Text } from '@mantine/core';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { accountApi } from 'resources/account';
+
+import { PageHeader } from 'components';
 
 import { handleApiError } from 'utils';
 
@@ -52,9 +54,7 @@ const ResetPassword: NextPage = () => {
   if (!token) {
     return (
       <Stack w={328} gap="xs">
-        <Title order={2} mb={0}>
-          Invalid token
-        </Title>
+        <PageHeader title="Invalid token" subtitle="This reset link is no longer valid." />
 
         <Text m={0}>Sorry, your token is invalid.</Text>
       </Stack>
@@ -69,7 +69,7 @@ const ResetPassword: NextPage = () => {
         </Head>
 
         <Stack w={328}>
-          <Title order={2}>Password has been updated</Title>
+          <PageHeader title="Password updated" subtitle="You can now sign in with your new password." />
 
           <Text mt={0}>Your password has been updated successfully. You can now use your new password to sign in.</Text>
 
@@ -86,9 +86,7 @@ const ResetPassword: NextPage = () => {
       </Head>
 
       <Stack w={328}>
-        <Title order={2}>Reset Password</Title>
-
-        <Text mt={0}>Please choose your new password</Text>
+        <PageHeader title="Reset password" subtitle="Choose a new password for your account." />
 
         <form onSubmit={handleSubmit(onSubmit)}>
           <Stack gap={20}>

@@ -32,6 +32,7 @@ async function handler(ctx: AppKoaContext<SignUpParams>) {
     lastName,
     passwordHash: await securityUtil.hashPassword(password),
     isEmailVerified: false,
+    credits: 3,
   });
 
   const emailVerificationToken = await tokenService.createToken({

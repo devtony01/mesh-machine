@@ -4,6 +4,7 @@ import { USER_AVATAR } from 'app-constants';
 
 import { emailSchema, fileSchema, passwordSchema } from './common.schema';
 import dbSchema from './db.schema';
+import { paddleSubscriptionSchema } from './paddle.schema';
 
 const oauthSchema = z.object({
   google: z
@@ -28,6 +29,12 @@ export const userSchema = dbSchema.extend({
   oauth: oauthSchema.optional(),
 
   lastRequest: z.date().optional(),
+
+  paddleId: z.string().optional().nullable(),
+
+  subscription: paddleSubscriptionSchema.optional().nullable(),
+
+  credits: z.number().default(3),
 });
 
 export const updateUserSchema = userSchema

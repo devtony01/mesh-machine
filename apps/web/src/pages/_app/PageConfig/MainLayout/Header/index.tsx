@@ -17,8 +17,8 @@ const Header: FC = () => {
 
   return (
     <AppShell.Header>
-      <Group h={72} px={32} py={0} justify="space-between" bg="white">
-        <Anchor component={Link} href={RoutePath.Home}>
+      <Group h={64} px={32} py={0} justify="space-between" bg="white">
+        <Anchor component={Link} href={RoutePath.Dashboard}>
           <LogoImage />
         </Anchor>
 

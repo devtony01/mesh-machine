@@ -1,0 +1,38 @@
+services:
+  web-unit:
+    build:
+      context: ../../..
+      dockerfile: tests/apps/web/unit/Dockerfile
+    environment:
+      - NODE_ENV=test
+      - APP_ENV=development
+      - NEXT_PUBLIC_APP_ENV=development
+      - NEXT_PUBLIC_API_URL=http://api:3001
+      - NEXT_PUBLIC_WS_URL=http://api:3001
+      - NEXT_PUBLIC_WEB_URL=http://web:3002
+    networks:
+      - web-unit
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8028:8025"
+      - "1028:1025"
+    networks:
+      - web-unit
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    ports:
+      - "9006:9000"
+      - "9007:9001"
+    networks:
+      - web-unit
+
+networks:
+  web-unit:
+    name: ship-koa-modal-web-unit

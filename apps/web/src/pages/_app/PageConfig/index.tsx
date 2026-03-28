@@ -1,4 +1,6 @@
 import 'resources/user/user.handlers';
+import 'resources/autorig/autorig.handlers';
+import 'resources/three-d-jobs/three-d-jobs.handlers';
 
 import { FC, Fragment, ReactElement, useEffect } from 'react';
 import { useRouter } from 'next/router';
@@ -12,11 +14,13 @@ import config from 'config';
 
 import MainLayout from './MainLayout';
 import PrivateScope from './PrivateScope';
+import PublicLayout from './PublicLayout';
 import UnauthorizedLayout from './UnauthorizedLayout';
 
 const layoutToComponent = {
   [LayoutType.MAIN]: MainLayout,
   [LayoutType.UNAUTHORIZED]: UnauthorizedLayout,
+  [LayoutType.PUBLIC]: PublicLayout,
 };
 
 const scopeToComponent = {
@@ -52,7 +56,7 @@ const PageConfig: FC<PageConfigProps> = ({ children }) => {
   }
 
   if (scope === ScopeType.PUBLIC && account) {
-    push(RoutePath.Home);
+    push(RoutePath.Dashboard);
     return null;
   }
 

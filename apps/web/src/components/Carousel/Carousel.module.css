@@ -1,0 +1,32 @@
+.panel {
+  background: var(--workspace-bg-subtle);
+  border: 1px solid var(--workspace-border);
+  padding: 8px;
+}
+
+.carousel {
+  width: 100%;
+}
+
+.carouselControls {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.carousel:hover .carouselControls {
+  opacity: 1;
+}
+
+.carouselIndicator {
+  width: 5px;
+  height: 5px;
+  transition: width 150ms ease;
+}
+
+.carouselIndicator[data-active] {
+  width: 14px;
+}
+
+.empty {
+  height: 112px;
+}

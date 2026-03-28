@@ -1,7 +1,7 @@
 import { FC } from 'react';
 import Link from 'next/link';
 import { Menu } from '@mantine/core';
-import { IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { IconCreditCard, IconLogout, IconUserCircle } from '@tabler/icons-react';
 
 import { accountApi } from 'resources/account';
 
@@ -13,7 +13,7 @@ const UserMenu: FC = () => {
   const { mutate: signOut } = accountApi.useSignOut();
 
   return (
-    <Menu position="bottom-end">
+    <Menu position="bottom-end" withinPortal zIndex={400}>
       <Menu.Target>
         <MenuToggle />
       </Menu.Target>
@@ -21,6 +21,9 @@ const UserMenu: FC = () => {
       <Menu.Dropdown>
         <Menu.Item component={Link} href={RoutePath.Profile} leftSection={<IconUserCircle size={16} />}>
           Profile settings
+        </Menu.Item>
+        <Menu.Item component={Link} href={RoutePath.Pricing} leftSection={<IconCreditCard size={16} />}>
+          Billing & credits
         </Menu.Item>
 
         <Menu.Item onClick={() => signOut()} leftSection={<IconLogout size={16} />}>

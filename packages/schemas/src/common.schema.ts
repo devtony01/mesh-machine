@@ -50,3 +50,10 @@ export const fileSchema = (fileSize: number, acceptedFileTypes: string[]) =>
       },
       `Only ${acceptedFileTypes.map((fileType) => `.${fileType.split('/')[1]}`).join(', ')} file formats are allowed.`,
     );
+
+export const jobFileSchema = z.object({
+  uri: z.url(),
+  mimeType: z.string().min(1),
+  format: z.string().min(1).optional(),
+  size: z.number().int().nonnegative().optional(),
+});

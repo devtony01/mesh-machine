@@ -5,6 +5,7 @@ import koaLogger from 'koa-logger';
 import qs from 'koa-qs';
 import http from 'node:http';
 
+import { JOB_MOTION_VIDEO } from 'app-constants';
 import { socketService } from 'services';
 import routes from 'routes';
 
@@ -12,6 +13,7 @@ import config from 'config';
 
 import ioEmitter from 'io-emitter';
 import redisClient, { redisErrorHandler } from 'redis-client';
+import { startStreamsWorker } from 'services/streams/streams.queue';
 
 import logger from 'logger';
 
@@ -27,6 +29,12 @@ const initKoa = () => {
   app.use(
     koaBody({
       multipart: true,
+      includeUnparsed: true,
+      formidable: {
+        maxFileSize: JOB_MOTION_VIDEO.MAX_FILE_SIZE,
+        keepExtensions: true,
+        multiples: true,
+      },
       onError: (error, ctx) => {
         const errText: string = error.stack || error.toString();
 
@@ -52,22 +60,25 @@ const initKoa = () => {
 
 const app = initKoa();
 
-(async () => {
-  const server = http.createServer(app.callback());
+if (process.env.NODE_ENV !== 'test') {
+  (async () => {
+    const server = http.createServer(app.callback());
 
-  if (config.REDIS_URI) {
-    await redisClient
-      .connect()
-      .then(() => {
+    if (config.REDIS_URI) {
+      await redisClient
+        .connect()
+        .then(() => {
         ioEmitter.initClient();
+        startStreamsWorker();
         socketService(server);
       })
       .catch(redisErrorHandler);
   }
 
-  server.listen(config.PORT, () => {
-    logger.info(`API server is listening on ${config.PORT} in ${config.APP_ENV} environment`);
-  });
-})();
+    server.listen(config.PORT, () => {
+      logger.info(`API server is listening on ${config.PORT} in ${config.APP_ENV} environment`);
+    });
+  })();
+}
 
 export default app;

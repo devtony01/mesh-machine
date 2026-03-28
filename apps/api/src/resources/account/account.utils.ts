@@ -1,25 +1,13 @@
-import { cloudStorageService } from 'services';
+import { removeFileByUrl,uploadPublicFile } from 'utils/file-upload.util';
 
 import { BackendFile, User } from 'types';
 
 export const removeAvatar = async (user: User) => {
-  if (user.avatarUrl) {
-    const fileKey = cloudStorageService.getFileKey(user.avatarUrl);
-
-    await cloudStorageService.deleteObject(fileKey);
-  }
+  await removeFileByUrl(user.avatarUrl);
 };
 
-export const uploadAvatar = async (user: User, file: BackendFile, customFileName?: string): Promise<string> => {
+export const uploadAvatar = async (user: User, file: BackendFile): Promise<string> => {
   await removeAvatar(user);
 
-  const fileName = customFileName || `${user._id}-${Date.now()}-${file.originalFilename}`;
-
-  const { location: avatarUrl } = await cloudStorageService.uploadPublic(`avatars/${fileName}`, file);
-
-  if (!avatarUrl) {
-    throw new Error("An error occurred while uploading the user's avatar");
-  }
-
-  return avatarUrl;
+  return uploadPublicFile(`avatars/${user._id}`, file);
 };

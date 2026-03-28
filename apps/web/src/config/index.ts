@@ -15,6 +15,8 @@ const schema = z.object({
   WS_URL: z.string(),
   WEB_URL: z.string(),
   MIXPANEL_API_KEY: z.string().optional(),
+  NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: z.string().optional(),
+  NEXT_PUBLIC_PADDLE_ENV: z.string().optional(),
 });
 
 type Config = z.infer<typeof schema>;
@@ -29,6 +31,8 @@ const processEnv = {
   WS_URL: process.env.NEXT_PUBLIC_WS_URL,
   WEB_URL: process.env.NEXT_PUBLIC_WEB_URL,
   MIXPANEL_API_KEY: process.env.NEXT_PUBLIC_MIXPANEL_API_KEY,
+  NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN,
+  NEXT_PUBLIC_PADDLE_ENV: process.env.NEXT_PUBLIC_PADDLE_ENV,
 } as Record<keyof Config, string | undefined>;
 
 const config = validateConfig<Config>(schema, processEnv);

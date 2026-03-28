@@ -5,8 +5,11 @@ import { userService } from 'resources/user';
 
 import { rateLimitMiddleware, validateMiddleware } from 'middlewares';
 import { authService, emailService } from 'services';
+import paddleService from 'services/paddle/paddle.service';
 
 import config from 'config';
+
+import db from 'db';
 
 import { AppKoaContext, AppRouter, Next, Template, TokenType, User } from 'types';
 
@@ -37,9 +40,12 @@ async function handler(ctx: AppKoaContext<ValidatedData>) {
   try {
     const { user } = ctx.validatedData;
 
-    await tokenService.invalidateUserTokens(user._id, TokenType.EMAIL_VERIFICATION);
+    await db.withTransaction(async (session) => {
+      await tokenService.invalidateUserTokens(user._id, TokenType.EMAIL_VERIFICATION, session);
 
-    await userService.updateOne({ _id: user._id }, () => ({ isEmailVerified: true }));
+      await userService.updateOne({ _id: user._id }, () => ({ isEmailVerified: true }), {}, { session });
+      await paddleService.createAndAttachPaddleAccount(user, session);
+    });
 
     await authService.setAccessToken({ ctx, userId: user._id });
 

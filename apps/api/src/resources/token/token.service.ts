@@ -1,3 +1,5 @@
+import { ClientSession } from '@paralect/node-mongo';
+
 import { securityUtil } from 'utils';
 
 import db from 'db';
@@ -92,8 +94,8 @@ const invalidateToken = async (token?: string | null): Promise<void> => {
   await service.deleteOne({ _id: tokenId, type: TokenType.ACCESS });
 };
 
-const invalidateUserTokens = async (userId: string, type: TokenType): Promise<void> => {
-  await service.deleteMany({ userId, type });
+const invalidateUserTokens = async (userId: string, type: TokenType, session?: ClientSession): Promise<void> => {
+  await service.deleteMany({ userId, type }, {}, { session });
 };
 
 export const getUserActiveToken = async (userId: string, type: TokenType): Promise<Token | null> => {

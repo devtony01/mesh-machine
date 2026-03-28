@@ -1,11 +1,13 @@
 import { NextPage } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
-import { Anchor, Button, Group, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { accountApi } from 'resources/account';
+
+import { PageHeader } from 'components';
 
 import { GoogleIcon } from 'public/icons';
 
@@ -53,7 +55,7 @@ const SignUp: NextPage = () => {
         </Head>
 
         <Stack w={450}>
-          <Title order={2}>Thanks!</Title>
+          <PageHeader title="Thanks!" subtitle="Confirm your email to finish creating your account." />
 
           <Text size="md" c="gray.6">
             Please follow the instructions from the email to complete a sign up process. We sent an email with a
@@ -89,8 +91,9 @@ const SignUp: NextPage = () => {
 
       <FormProvider {...methods}>
         <Stack w={400} gap={20}>
+          <PageHeader title="Sign Up" subtitle="Create your AutoRig workspace." />
+
           <Stack component="form" onSubmit={handleSubmit(onSubmit)} gap={32}>
-            <Title order={1}>Sign Up</Title>
 
             <Stack gap={24}>
               <TextInput

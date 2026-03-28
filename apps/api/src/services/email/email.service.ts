@@ -22,6 +22,12 @@ class EmailService {
   }
 
   async sendTemplate<T extends Template>({ to, subject, template, params, attachments }: SendTemplateParams<T>) {
+    if (config.IS_DEV) {
+      logger.debug(`[Resend] Skipping email send in development for ${to}.`);
+      logger.debug({ subject, template, params });
+      return null;
+    }
+
     if (!this.resend) {
       logger.error('[Resend] API key is not provided');
       logger.debug('[Resend] Email data:');

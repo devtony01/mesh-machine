@@ -1,0 +1,193 @@
+.segmentedRow {
+  margin: 12px;
+}
+
+.segmentedLabelContent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.modeSegmentedRoot {
+  background: var(--mantine-color-gray-1);
+  border-radius: 12px;
+  padding: 4px;
+  width: 100%;
+}
+
+.modeSegmentedControl {
+  border: 0;
+  min-width: 0;
+}
+
+.modeSegmentedIndicator {
+  background: var(--mantine-color-white);
+  border: 1px solid var(--workspace-border);
+}
+
+.modeSegmentedLabel {
+  color: var(--workspace-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 8px 10px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  height: 100%;
+}
+
+.formArea {
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+}
+
+.formRow {
+  margin-bottom: 2px;
+}
+
+.formLabel {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.formActions {
+  flex-wrap: nowrap;
+}
+
+.iconButton {
+  color: var(--workspace-text);
+}
+
+.iconButton:hover {
+  background: var(--mantine-color-gray-1);
+}
+
+.uploadArea {
+  width: 100%;
+  min-height: 116px;
+  border: 1px dashed var(--workspace-border);
+  border-radius: 10px;
+  background: var(--mantine-color-gray-0);
+  color: var(--workspace-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.uploadArea:hover {
+  background: var(--mantine-color-gray-1);
+}
+
+.uploadArea :global(.mantine-Button-inner) {
+  width: 100%;
+  min-height: 116px;
+  justify-content: center;
+}
+
+.uploadArea :global(.mantine-Button-label) {
+  width: 100%;
+}
+
+.uploadAreaInner {
+  width: 100%;
+  text-align: center;
+  justify-content: center;
+}
+
+.promptInput :global(.mantine-Textarea-input) {
+  font-size: 13px;
+  background: var(--mantine-color-gray-0);
+  border-color: var(--workspace-border);
+  color: var(--workspace-text);
+}
+
+.composerRow {
+  margin-top: 2px;
+}
+
+.composerActions {
+  flex-wrap: nowrap;
+}
+
+.toggleButton {
+  color: var(--workspace-text);
+}
+
+.toggleButton:hover {
+  background: var(--mantine-color-gray-1);
+}
+
+.sendButton {
+  background: var(--workspace-action);
+  color: var(--mantine-color-white);
+}
+
+.sendButton:hover {
+  background: var(--workspace-action-hover);
+}
+
+.pipelineGroup {
+  display: grid;
+  gap: 8px;
+}
+
+.pipelineGroupSpacious {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pipelineGroupSpacious :global(.mantine-Radio-root + .mantine-Radio-root) {
+  margin-top: 12px;
+}
+
+.pipelineGroup :global(.mantine-Radio-root) {
+  width: 100%;
+}
+
+.pipelineCard {
+  border: 1px solid var(--workspace-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--mantine-color-gray-0);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.pipelineCard:hover {
+  border-color: var(--workspace-action);
+  background: var(--mantine-color-gray-1);
+}
+
+.pipelineCard[data-checked] {
+  border-color: var(--workspace-action);
+  box-shadow: 0 0 0 1px var(--workspace-action);
+  background: var(--mantine-color-white);
+}
+
+.pipelineCard :global(.mantine-Radio-body) {
+  align-items: flex-start;
+}
+
+.pipelineCard :global(.mantine-Radio-label) {
+  font-weight: 600;
+}
+
+.pipelineCard :global(.mantine-Radio-description) {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--workspace-text-muted);
+}
+
+.pipelineCard :global(.mantine-Radio-inner) {
+  margin-top: 2px;
+}

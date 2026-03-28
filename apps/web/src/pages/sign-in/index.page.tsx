@@ -1,13 +1,15 @@
 import { NextPage } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
-import { Alert, Anchor, Button, Group, Loader, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Loader, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useForm } from 'react-hook-form';
 
 import { accountApi } from 'resources/account';
+
+import { PageHeader } from 'components';
 
 import { GoogleIcon } from 'public/icons';
 
@@ -66,9 +68,8 @@ const SignIn: NextPage = () => {
       </Head>
 
       <Stack w={400} gap={20}>
+        <PageHeader title="Sign In" subtitle="Welcome back. Continue to your AutoRig workspace." />
         <Stack gap={32}>
-          <Title order={1}>Sign In</Title>
-
           <form onSubmit={handleSubmit(onSubmit)}>
             <Stack gap={20}>
               <TextInput

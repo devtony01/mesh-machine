@@ -1,5 +1,5 @@
+export type { ApiError } from 'api-client';
 export * from 'app-types';
-export type { ApiError } from 'services/api.service';
 
 export type QueryParam = string | string[] | undefined;
 

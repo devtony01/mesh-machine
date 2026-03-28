@@ -1,6 +1,11 @@
 export const DATABASE_DOCUMENTS = {
   USERS: 'users',
   TOKENS: 'tokens',
+  JOBS: 'jobs',
+  THREE_D_JOBS: 'threeDJobs',
+  AUTORIG_JOBS: 'autorigJobs',
+  AUTORIG_CONVERSIONS: 'autorigConversions',
+  PROJECTS: 'projects',
 };
 
 export const COOKIES = {

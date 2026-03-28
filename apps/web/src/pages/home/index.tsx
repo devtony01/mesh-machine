@@ -1,67 +1,97 @@
 import { NextPage } from 'next';
 import Head from 'next/head';
-import { Stack, Title } from '@mantine/core';
-import { useSetState } from '@mantine/hooks';
-import { showNotification } from '@mantine/notifications';
-import { SortDirection } from '@tanstack/react-table';
-import { pick } from 'lodash';
+import Link from 'next/link';
+import { Button, Card, Group, Image, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
+import { IconBolt, IconCloudUpload, IconRobot } from '@tabler/icons-react';
 
-import { userApi, UserListParams } from 'resources/user';
+import { PageHeader } from 'components';
 
-import { Table } from 'components';
+import { RoutePath } from 'routes';
 
-import { User } from 'types';
+const Landing: NextPage = () => (
+  <>
+    <Head>
+      <title>AutoRig Studio</title>
+    </Head>
 
-import Filters from './components/Filters';
-import { COLUMNS, DEFAULT_PAGE, DEFAULT_PARAMS, EXTERNAL_SORT_FIELDS, PER_PAGE } from './constants';
+    <Stack gap="xl">
+      <PageHeader
+        title="AutoRig Studio"
+        subtitle="Rig meshes faster with automated pipelines, realtime tracking, and reusable assets."
+      />
 
-const Home: NextPage = () => {
-  const [params, setParams] = useSetState<UserListParams>(DEFAULT_PARAMS);
+      <Group justify="space-between" align="center" wrap="wrap">
+        <Stack gap={12} maw={520}>
+          <Text size="lg" fw={600}>
+            Ship production-ready rigs without the manual backlog.
+          </Text>
+          <Text c="dimmed">
+            Upload meshes and monitor jobs end-to-end in a single workspace. Built for teams shipping
+            animation-ready assets at scale.
+          </Text>
+          <Group>
+            <Button component={Link} href={RoutePath.SignUp}>
+              Get started
+            </Button>
+            <Button component={Link} href={RoutePath.SignIn} variant="default">
+              Sign in
+            </Button>
+          </Group>
+        </Stack>
+        <Card withBorder radius="lg" p="lg" maw={420}>
+          <Stack gap={12}>
+            <Image
+              src="/images/landing-hero.png"
+              alt="AutoRig dashboard preview"
+              radius="md"
+              fit="cover"
+            />
+            <Stack gap={6}>
+              <Text fw={600}>What you get</Text>
+              <Text size="sm" c="dimmed">
+                Credits, realtime updates, and artifact exports managed for you.
+              </Text>
+              <Button component={Link} href={RoutePath.Pricing} variant="light">
+                View plans
+              </Button>
+            </Stack>
+          </Stack>
+        </Card>
+      </Group>
 
-  const { data: users, isLoading: isUserListLoading } = userApi.useList(params);
+      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
+        {[
+          {
+            icon: IconCloudUpload,
+            title: 'Fast uploads',
+            description: 'Send mesh, textures, and motion data with secure uploads.',
+          },
+          {
+            icon: IconRobot,
+            title: 'Automated pipeline',
+            description: 'Run the AutoRig pipeline and track status in real time.',
+          },
+          {
+            icon: IconBolt,
+            title: 'Ready-to-export',
+            description: 'Retrieve GLB exports and assets from a single job record.',
+          },
+        ].map((item) => (
+          <Card key={item.title} withBorder radius="lg" p="lg">
+            <Stack gap={8}>
+              <ThemeIcon size={36} radius="md" variant="light">
+                <item.icon size={18} />
+              </ThemeIcon>
+              <Text fw={600}>{item.title}</Text>
+              <Text size="sm" c="dimmed">
+                {item.description}
+              </Text>
+            </Stack>
+          </Card>
+        ))}
+      </SimpleGrid>
+    </Stack>
+  </>
+);
 
-  const onSortingChange = (sort: Record<string, SortDirection>) => {
-    setParams((prev) => {
-      const combinedSort = { ...pick(prev.sort, EXTERNAL_SORT_FIELDS), ...sort };
-
-      return { sort: combinedSort };
-    });
-  };
-
-  const onRowClick = (user: User) => {
-    showNotification({
-      title: 'Success',
-      message: `You clicked on the row for the user with the email address ${user.email}.`,
-      color: 'green',
-    });
-  };
-
-  return (
-    <>
-      <Head>
-        <title>Users</title>
-      </Head>
-
-      <Stack gap="lg">
-        <Title order={2}>Users</Title>
-
-        <Filters setParams={setParams} />
-
-        <Table<User>
-          data={users?.results}
-          totalCount={users?.count}
-          pageCount={users?.pagesCount}
-          page={DEFAULT_PAGE}
-          perPage={PER_PAGE}
-          columns={COLUMNS}
-          isLoading={isUserListLoading}
-          onPageChange={(page) => setParams({ page })}
-          onSortingChange={onSortingChange}
-          onRowClick={onRowClick}
-        />
-      </Stack>
-    </>
-  );
-};
-
-export default Home;
+export default Landing;

@@ -1,6 +1,6 @@
 import { NextPage } from 'next';
 import Head from 'next/head';
-import { Button, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
+import { Button, Divider, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { showNotification } from '@mantine/notifications';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { isUndefined, pickBy } from 'lodash';
@@ -8,6 +8,8 @@ import { serialize } from 'object-to-formdata';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import { accountApi } from 'resources/account';
+
+import { PageHeader } from 'components';
 
 import { handleApiError } from 'utils';
 
@@ -17,6 +19,7 @@ import { updateUserSchema } from 'schemas';
 import { UpdateUserParams, User } from 'types';
 
 import AvatarUpload from './components/AvatarUpload';
+import Plan from './components/Plan';
 
 const getFormDefaultValues = (account?: User) => ({
   firstName: account?.firstName,
@@ -77,8 +80,8 @@ const Profile: NextPage = () => {
         <title>Profile</title>
       </Head>
 
-      <Stack w={408} m="auto" pt={48} gap={32}>
-        <Title order={1}>Profile</Title>
+      <Stack maw={920} mx="auto" gap={32}>
+        <PageHeader title="Profile" subtitle="Manage your account details and billing preferences." />
 
         <FormProvider {...methods}>
           <Stack component="form" onSubmit={handleSubmit(onSubmit)} gap={32}>
@@ -114,6 +117,10 @@ const Profile: NextPage = () => {
             </Button>
           </Stack>
         </FormProvider>
+
+        <Divider />
+
+        <Plan />
       </Stack>
     </>
   );

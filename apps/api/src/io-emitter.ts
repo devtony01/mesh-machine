@@ -37,4 +37,7 @@ export default {
 
     publish(roomId, eventName, data);
   },
+  publishToRoom: (roomId: string, eventName: string, data: unknown): void => {
+    publish(roomId, eventName, data);
+  },
 };

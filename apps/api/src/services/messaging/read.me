@@ -1,0 +1,143 @@
+# Messaging Module
+
+This module provides a Redis Streams based messaging system with a streaming pipeline and a DLQ (dead-letter queue).
+
+## Overview
+
+Core pieces:
+
+- `MessageProducer`: writes messages to Redis streams (`XADD`).
+- `MessageConsumer`: reads from Redis streams (`XREADGROUP`), dispatches handlers, and acknowledges messages.
+- `Pipeline`: a minimal Readable -> Transform -> Writable wrapper for both sending and consuming.
+- `StreamsClient`: typed wrapper around ioredis stream commands.
+- DLQ: on handler failure, messages are written to a DLQ stream.
+
+## Message Model
+
+Messages follow the `Message` type in `types.ts`:
+
+- `type`: namespaced message type (`resource:action`)
+- `resource`: `{ type, id }`
+- `payload`: arbitrary JSON
+- `timestamp`: epoch ms
+- `from` / `to`: `{ type, id }`
+
+Helper utilities:
+
+- `createMessageType`, `parseMessageType`
+- `createResource`
+- `generateStreamName` / `generateSimpleStreamName`
+
+## Producer
+
+`MessageProducer` supports:
+
+- `send(message)`: single message
+- `sendBatch(messages)`: batch send with routing
+
+Batch send uses the pipeline:
+
+```
+Readable(messages)
+  -> MessageToStreamRouteTransform
+  -> RouteToBatchEntryTransform
+  -> BatchEntriesByStreamTransform
+  -> Writable (XADD per stream via StreamsClient)
+```
+
+Routing:
+
+- Simple routing (type-based) or full resource-based routing.
+
+## Consumer
+
+`MessageConsumer`:
+
+- Creates/joins consumer groups.
+- Reads with `XREADGROUP`.
+- Dispatches handlers by exact type or pattern.
+- Acknowledges messages on success.
+- Sends failed messages to DLQ and then acknowledges.
+- Uses `StreamsClient` for Redis operations.
+
+Handlers:
+
+- `onMessage(type, handler)`
+- `onMessagePattern(pattern, handler)`
+
+### Pending claims
+
+Pending claim handling uses the same pipeline and writes to the DLQ if needed.
+
+## Pipeline
+
+### Consume entries
+
+```
+Readable(entries)
+  -> StreamEntryToMessageTransform
+  -> HandleMessageWritable (handler + XACK + DLQ)
+```
+
+### Consume read results
+
+```
+Readable([results])
+  -> ReadGroupResultToStreamBatchTransform
+  -> StreamResultsWritable (per stream)
+```
+
+## StreamsClient
+
+`StreamsClient` wraps ioredis stream commands and returns raw responses.
+
+Methods:
+
+- `readGroup`: XREADGROUP -> `RedisXReadGroupResult`
+- `autoClaim`: XAUTOCLAIM -> `RedisXAutoClaimResult | null`
+- `add` / `addBatch`: XADD for single and batched messages
+- `ensureGroup`: XGROUP CREATE (MKSTREAM)
+- `ack`: XACK
+- `getStreamInfo`: XINFO STREAM
+- `getPendingSummary`: XPENDING (range)
+
+## Batch Strategies
+
+Optional batch strategies exist but are not wired into the pipeline by default.
+They are kept for future extensions and for use in custom batching flows.
+
+Available strategies:
+
+- `CountBatchStrategy` (flush on count)
+- `IntervalBatchStrategy` (flush on time interval)
+- `CountOrIntervalBatchStrategy` (flush on count or time)
+- `PriorityBatchStrategy` (flush by count with priority ordering)
+
+Registry:
+
+- `batchAdapters`: Map of `{ code -> BatchAdapter }`
+
+## DLQ
+
+DLQ stream name:
+
+- `dlq:${groupKey}` (if `groupKey === '*'` -> `dlq:all`)
+
+Payload includes:
+
+- `originalMessage`
+- `error`
+- `retryable`
+- `failedAt`
+- `consumerId`
+- `sourceStream`
+- `messageId`
+- `meta` (includes `groupKey`)
+
+## Testing
+
+Run messaging tests with Docker:
+
+```bash
+docker compose -f apps/api/docker-compose.messaging.tests.yml up --build --abort-on-container-exit
+```

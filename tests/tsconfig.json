@@ -1,0 +1,13 @@
+{
+  "extends": "../packages/tsconfig/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "tests/*": ["tests/*"],
+      "tests/helpers/*": ["tests/helpers/*"],
+      "app/*": ["apps/api/src/*"],
+      "web/*": ["apps/web/src/*"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx"]
+}

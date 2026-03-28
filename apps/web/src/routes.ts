@@ -6,12 +6,19 @@ export enum ScopeType {
 export enum LayoutType {
   MAIN = 'MAIN',
   UNAUTHORIZED = 'UNAUTHORIZED',
+  PUBLIC = 'PUBLIC',
 }
 
 export enum RoutePath {
   // Private paths
-  Home = '/',
+  Dashboard = '/dashboard',
+  Studio = '/studio',
+  Studio3D = '/studio/3d',
+  StudioRig = '/studio/rig',
+  StudioConvert = '/studio/convert',
   Profile = '/profile',
+  Pricing = '/pricing',
+  Home = '/',
 
   // Auth paths
   SignIn = '/sign-in',
@@ -31,13 +38,35 @@ type RoutesConfiguration = {
 
 export const routesConfiguration: RoutesConfiguration = {
   // Private routes
-  [RoutePath.Home]: {
+  [RoutePath.Dashboard]: {
     scope: ScopeType.PRIVATE,
     layout: LayoutType.MAIN,
+  },
+  [RoutePath.Studio]: {
+    scope: ScopeType.PRIVATE,
+  },
+  [RoutePath.Studio3D]: {
+    scope: ScopeType.PRIVATE,
+  },
+  [RoutePath.StudioRig]: {
+    scope: ScopeType.PRIVATE,
+  },
+  [RoutePath.StudioConvert]: {
+    scope: ScopeType.PRIVATE,
   },
   [RoutePath.Profile]: {
     scope: ScopeType.PRIVATE,
     layout: LayoutType.MAIN,
+  },
+
+  // Public routes
+  [RoutePath.Pricing]: {
+    scope: ScopeType.PRIVATE,
+    layout: LayoutType.MAIN,
+  },
+  [RoutePath.Home]: {
+    scope: ScopeType.PUBLIC,
+    layout: LayoutType.PUBLIC,
   },
 
   // Auth routes

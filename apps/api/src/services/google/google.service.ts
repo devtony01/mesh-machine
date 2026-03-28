@@ -11,7 +11,11 @@ import { z } from 'zod';
 
 import { userService } from 'resources/user';
 
+import paddleService from 'services/paddle/paddle.service';
+
 import config from 'config';
+
+import db from 'db';
 
 import logger from 'logger';
 
@@ -55,6 +59,7 @@ const handleExistingUser = async (userId: string): Promise<User | null> => {
   const existingUser = await userService.findOne({ 'oauth.google.userId': userId });
 
   if (existingUser) {
+    await paddleService.createAndAttachPaddleAccount(existingUser);
     await userService.updateLastRequest(existingUser._id);
 
     return existingUser;
@@ -76,6 +81,7 @@ const handleExistingUserByEmail = async (email: string, googleUserId: string): P
       },
     }));
 
+    await paddleService.createAndAttachPaddleAccount(existingUserByEmail);
     await userService.updateLastRequest(existingUserByEmail._id);
 
     return existingUserByEmail;
@@ -87,14 +93,31 @@ const handleExistingUserByEmail = async (email: string, googleUserId: string): P
 const createNewUser = async (userData: GoogleUserData): Promise<User | null> => {
   const { firstName, lastName, email, isEmailVerified, avatarUrl, googleUserId } = userData;
 
-  return userService.insertOne({
-    firstName,
-    lastName,
-    email,
-    isEmailVerified,
-    avatarUrl,
-    oauth: { google: { userId: googleUserId, connectedOn: new Date() } },
+  let createdUser: User | null = null;
+
+  await db.withTransaction(async (session) => {
+    createdUser = await userService.insertOne(
+      {
+        firstName,
+        lastName,
+        email,
+        isEmailVerified,
+        avatarUrl,
+        oauth: { google: { userId: googleUserId, connectedOn: new Date() } },
+        credits: 3,
+      },
+      {},
+      { session },
+    );
+
+    if (!createdUser) {
+      throw new Error('Failed to create user during Google sign-in');
+    }
+
+    await paddleService.createAndAttachPaddleAccount(createdUser, session);
   });
+
+  return createdUser;
 };
 
 export const createAuthUrl = () => {

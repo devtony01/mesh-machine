@@ -2,11 +2,13 @@ import { NextPage } from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Anchor, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
 import { accountApi } from 'resources/account';
+
+import { PageHeader } from 'components';
 
 import { handleApiError } from 'utils';
 
@@ -48,7 +50,7 @@ const ForgotPassword: NextPage = () => {
           <title>Forgot password</title>
         </Head>
         <Stack w={328}>
-          <Title order={2}>Reset link has been sent</Title>
+          <PageHeader title="Reset link sent" subtitle="Check your email to continue." />
 
           <Text>
             A link to reset your password has just been sent to{' '}
@@ -71,7 +73,7 @@ const ForgotPassword: NextPage = () => {
       </Head>
 
       <Stack w={400} fz={18} gap={24}>
-        <Title order={1}>Forgot Password</Title>
+        <PageHeader title="Forgot password" subtitle="We’ll email you a reset link." />
 
         <Text m={0}>Please enter your email and we&apos;ll send a link to reset your password.</Text>
 

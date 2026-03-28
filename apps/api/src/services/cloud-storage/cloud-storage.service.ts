@@ -4,6 +4,8 @@ import {
   CopyObjectCommandOutput,
   DeleteObjectCommand,
   DeleteObjectCommandOutput,
+  DeleteObjectsCommand,
+  DeleteObjectsCommandOutput,
   GetObjectCommand,
   GetObjectOutput,
   PutObjectCommandInput,
@@ -12,8 +14,10 @@ import {
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { readFile } from 'node:fs/promises';
+import retry from 'async-retry';
 
 import { caseUtil } from 'utils';
+import logger from 'logger';
 
 import config from 'config';
 
@@ -22,9 +26,10 @@ import { BackendFile, ToCamelCase } from 'types';
 import * as helpers from './cloud-storage.helper';
 
 const client = new S3Client({
-  forcePathStyle: false, // Configures to use subdomain/virtual calling format.
-  region: 'us-east-1', // To successfully create a new bucket, this SDK requires the region to be us-east-1
+  forcePathStyle: config.CLOUD_STORAGE_FORCE_PATH_STYLE ?? false,
+  region: config.CLOUD_STORAGE_REGION ?? 'us-east-1',
   endpoint: config.CLOUD_STORAGE_ENDPOINT,
+  maxAttempts: 3,
   credentials: {
     accessKeyId: config.CLOUD_STORAGE_ACCESS_KEY_ID as string,
     secretAccessKey: config.CLOUD_STORAGE_SECRET_ACCESS_KEY as string,
@@ -35,38 +40,53 @@ const bucket = config.CLOUD_STORAGE_BUCKET;
 
 type UploadOutput = ToCamelCase<CompleteMultipartUploadCommandOutput>;
 
-const upload = async (fileName: string, file: BackendFile): Promise<UploadOutput> => {
-  const params: PutObjectCommandInput = {
-    Bucket: bucket,
-    ContentType: file.mimetype as string,
-    Body: await readFile(file.filepath as string),
-    Key: fileName,
-    ACL: 'private',
-  };
-
-  const multipartUpload = new Upload({
-    client,
-    params,
+const withRetry = async <T>(label: string, action: () => Promise<T>): Promise<T> =>
+  retry(action, {
+    retries: 3,
+    factor: 2,
+    minTimeout: 500,
+    maxTimeout: 4000,
+    onRetry: (error, attempt) => {
+      logger.warn('[Storage] retry %s for %s: %s', attempt, label, error);
+    },
   });
 
-  return multipartUpload.done().then((value) => caseUtil.toCamelCase<UploadOutput>(value));
+const upload = async (fileName: string, file: BackendFile): Promise<UploadOutput> => {
+  return withRetry(`upload:${fileName}`, async () => {
+    const params: PutObjectCommandInput = {
+      Bucket: bucket,
+      ContentType: file.mimetype as string,
+      Body: await readFile(file.filepath as string),
+      Key: fileName,
+      ACL: 'private',
+    };
+
+    const multipartUpload = new Upload({
+      client,
+      params,
+    });
+
+    return multipartUpload.done().then((value) => caseUtil.toCamelCase<UploadOutput>(value));
+  });
 };
 
 const uploadPublic = async (fileName: string, file: BackendFile): Promise<UploadOutput> => {
-  const params: PutObjectCommandInput = {
-    Bucket: bucket,
-    ContentType: file.mimetype as string,
-    Body: await readFile(file.filepath as string),
-    Key: fileName,
-    ACL: 'public-read',
-  };
+  return withRetry(`uploadPublic:${fileName}`, async () => {
+    const params: PutObjectCommandInput = {
+      Bucket: bucket,
+      ContentType: file.mimetype as string,
+      Body: await readFile(file.filepath as string),
+      Key: fileName,
+      ACL: 'public-read',
+    };
 
-  const multipartUpload = new Upload({
-    client,
-    params,
+    const multipartUpload = new Upload({
+      client,
+      params,
+    });
+
+    return multipartUpload.done().then((value) => caseUtil.toCamelCase<UploadOutput>(value));
   });
-
-  return multipartUpload.done().then((value) => caseUtil.toCamelCase<UploadOutput>(value));
 };
 
 const getSignedDownloadUrl = (fileName: string): Promise<string> => {
@@ -75,7 +95,7 @@ const getSignedDownloadUrl = (fileName: string): Promise<string> => {
     Key: fileName,
   });
 
-  return getSignedUrl(client, command, { expiresIn: 1800 });
+  return withRetry(`getSignedUrl:${fileName}`, () => getSignedUrl(client, command, { expiresIn: 1800 }));
 };
 
 const getObject = (fileName: string): Promise<GetObjectOutput> => {
@@ -84,7 +104,7 @@ const getObject = (fileName: string): Promise<GetObjectOutput> => {
     Key: fileName,
   });
 
-  return client.send(command);
+  return withRetry(`getObject:${fileName}`, () => client.send(command));
 };
 
 type CopyOutput = ToCamelCase<CopyObjectCommandOutput>;
@@ -96,7 +116,9 @@ const copyObject = async (filePath: string, copyFilePath: string): Promise<CopyO
     Key: filePath,
   });
 
-  return client.send(command).then((value) => caseUtil.toCamelCase<CopyOutput>(value));
+  return withRetry(`copyObject:${filePath}`, () =>
+    client.send(command).then((value) => caseUtil.toCamelCase<CopyOutput>(value)),
+  );
 };
 
 type DeleteOutput = ToCamelCase<DeleteObjectCommandOutput>;
@@ -107,7 +129,22 @@ const deleteObject = async (fileName: string): Promise<DeleteOutput> => {
     Key: fileName,
   });
 
-  return client.send(command).then((value) => caseUtil.toCamelCase<DeleteOutput>(value));
+  return withRetry(`deleteObject:${fileName}`, () =>
+    client.send(command).then((value) => caseUtil.toCamelCase<DeleteOutput>(value)),
+  );
+};
+
+const deleteObjects = async (fileNames: string[]): Promise<DeleteObjectsCommandOutput> => {
+  const command = new DeleteObjectsCommand({
+    Bucket: bucket,
+    Delete: {
+      Objects: fileNames.map((fileName) => ({ Key: fileName })),
+    },
+  });
+
+  return withRetry(`deleteObjects:${fileNames.length}`, () =>
+    client.send(command).then((value) => caseUtil.toCamelCase<DeleteOutput>(value)),
+  );
 };
 
 export default {
@@ -117,5 +154,6 @@ export default {
   getObject,
   copyObject,
   deleteObject,
+  deleteObjects,
   getSignedDownloadUrl,
 };

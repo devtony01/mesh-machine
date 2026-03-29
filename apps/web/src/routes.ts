@@ -13,9 +13,6 @@ export enum RoutePath {
   // Private paths
   Dashboard = '/dashboard',
   Studio = '/studio',
-  Studio3D = '/studio/3d',
-  StudioRig = '/studio/rig',
-  StudioConvert = '/studio/convert',
   Profile = '/profile',
   Pricing = '/pricing',
   Home = '/',
@@ -43,15 +40,6 @@ export const routesConfiguration: RoutesConfiguration = {
     layout: LayoutType.MAIN,
   },
   [RoutePath.Studio]: {
-    scope: ScopeType.PRIVATE,
-  },
-  [RoutePath.Studio3D]: {
-    scope: ScopeType.PRIVATE,
-  },
-  [RoutePath.StudioRig]: {
-    scope: ScopeType.PRIVATE,
-  },
-  [RoutePath.StudioConvert]: {
     scope: ScopeType.PRIVATE,
   },
   [RoutePath.Profile]: {

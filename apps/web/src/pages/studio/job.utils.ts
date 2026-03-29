@@ -10,7 +10,6 @@ const mimeToFormatMap: Record<string, ExportFormat> = {
 
 export const getJobTypeLabel = (type: JobType) => {
   if (type === JobType.Generate) return '3D';
-  if (type === JobType.Convert) return 'Convert';
   return 'Rig';
 };
 
@@ -47,4 +46,3 @@ export const getJobOutputFormat = (job?: Job | null) => {
 
 export const isJobPending = (job?: Job | null) =>
   Boolean(job && (job.status === JobStatus.Queued || job.status === JobStatus.Running));
-

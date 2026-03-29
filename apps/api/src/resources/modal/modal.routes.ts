@@ -1,6 +1,5 @@
 import { routeUtil } from 'utils';
 
-import convert from './actions/convert';
 import hunyuan3d from './actions/hunyuan3d';
 import puppeteer from './actions/puppeteer';
 import sam3dBody from './actions/sam3d-body';
@@ -18,7 +17,6 @@ const privateRoutes = routeUtil.getRoutes([
   sam3dSceneAlign,
   unirig,
   puppeteer,
-  convert,
 ]);
 const adminRoutes = routeUtil.getRoutes([]);
 

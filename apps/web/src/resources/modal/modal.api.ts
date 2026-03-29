@@ -5,10 +5,10 @@ import { apiService } from 'services';
 
 import {
   ApiError,
-  ConvertRequest,
   Hunyuan3DRequest,
   Job,
   ModalMediaParamsFrontend,
+  PuppeteerAnimationRequest,
   PuppeteerRequest,
   Sam3DBodyRequest,
   Sam3DObjectsRequest,
@@ -75,7 +75,7 @@ export const usePuppeteer = () =>
     mutationFn: (data) => apiService.post('/modal/puppeteer', data),
   });
 
-export const useConvert = () =>
-  useMutation<Job, ApiError, ConvertRequest>({
-    mutationFn: (data) => apiService.post('/modal/convert', data),
+export const usePuppeteerAnimation = () =>
+  useMutation<Job, ApiError, PuppeteerAnimationRequest>({
+    mutationFn: (data) => apiService.post('/modal/puppeteer-animation', data),
   });

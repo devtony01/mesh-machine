@@ -20,17 +20,9 @@ if LOCAL_CODE_DIR.exists():
     sys.path.insert(0, str(LOCAL_CODE_DIR))
 sys.path.insert(0, str(CODE_DIR))
 
-from pipeline.rig.schema import (
-    AutoRigRequest,
-    AutoRigResponse,
-    AutoRigMetrics,
-    AutoRigStatus,
-    ConvertRequest,
-    ConvertResponse,
-    ConvertStatus,
-    ExportFormat as RigExportFormat,
-)
-from pipeline.three_d.schema import ThreeDPipeline, ThreeDRequest, ThreeDResponse, ThreeDStatus, ThreeDMode
+from pipeline.animate.schema import PuppeteerAnimationRequest, PuppeteerAnimationResponse
+from pipeline.rig.schema import ModalStatus as RigStatus, PuppeteerRequest, PuppeteerResponse, UnirigRequest, UnirigResponse
+from pipeline.generate.schema import GeneratePipeline, GenerateMode, Hunyuan3DRequest, Hunyuan3DResponse, ModalStatus as GenerateStatus, Sam3DBodyRequest, Sam3DBodyResponse, Sam3DObjectsRequest, Sam3DObjectsResponse, Sam3DSceneAlignRequest, Sam3DSceneAlignResponse
 from pipeline.common.config import config
 from pipeline.common.file_upload import download_private_file, upload_private_file
 
@@ -410,27 +402,38 @@ app = modal.App(APP_NAME)
 storage_secret = modal.Secret.from_name("autorig-pipeline")
 storage_secrets = [storage_secret]
 
+def _run_puppeteer(request: dict) -> dict:
+    parsed_request = PuppeteerRequest.model_validate(request)
+    from pipeline.rig.services.puppeteer_service import PuppeteerService
+    result = PuppeteerService().generate(parsed_request)
+    return result.model_dump(by_alias=True)
 
 
-def _run_autorig(request: dict) -> dict:
-    from pipeline.rig.autorig_pipeline import AUTORIG_PIPELINE
-    pipeline = AUTORIG_PIPELINE
-    parsed_request = AutoRigRequest.model_validate(request)
-    result = pipeline.run(parsed_request)
+def _run_unirig(request: dict) -> dict:
+    parsed_request = UnirigRequest.model_validate(request)
+    from pipeline.rig.services.unirig_service import UnirigService
+    result = UnirigService().generate(parsed_request)
+    return result.model_dump(by_alias=True)
+
+
+def _run_puppeteer_animation(request: dict) -> dict:
+    parsed_request = PuppeteerAnimationRequest.model_validate(request)
+    from pipeline.animate.services.puppeteer_service import PuppeteerAnimationService
+    result = PuppeteerAnimationService().generate(parsed_request)
     return result.model_dump(by_alias=True)
 
 
 def _run_hunyuan(request: dict[str, Any]) -> dict:
-    parsed_request = ThreeDRequest.model_validate(request)
-    from pipeline.three_d.services.hunyuan_service import HunyuanService
+    parsed_request = Hunyuan3DRequest.model_validate(request)
+    from pipeline.generate.services.hunyuan_service import HunyuanService
     service = HunyuanService()
     result = service.generate(parsed_request)
     return result.model_dump(by_alias=True)
 
 
 def _run_sam3d_body(request: dict[str, Any]) -> dict:
-    parsed_request = ThreeDRequest.model_validate(request)
-    from pipeline.three_d.services.sam_body_service import SamBodyService
+    parsed_request = Sam3DBodyRequest.model_validate(request)
+    from pipeline.generate.services.sam_body_service import SamBodyService
     service = SamBodyService()
     result = service.generate(parsed_request)
     return result.model_dump(by_alias=True)
@@ -438,8 +441,8 @@ def _run_sam3d_body(request: dict[str, Any]) -> dict:
 
 def _run_sam3d_objects(request: dict[str, Any]) -> dict:
     print(f"sam3d-objects: request received IMAGE_REV={IMAGE_REV}")
-    parsed_request = ThreeDRequest.model_validate(request)
-    from pipeline.three_d.services.sam_objects_service import SamObjectsService
+    parsed_request = Sam3DObjectsRequest.model_validate(request)
+    from pipeline.generate.services.sam_objects_service import SamObjectsService
     service = SamObjectsService()
     try:
         result = service.generate(parsed_request)
@@ -452,70 +455,11 @@ def _run_sam3d_objects(request: dict[str, Any]) -> dict:
 
 
 def _run_scene_align(request: dict[str, Any]) -> dict:
-    parsed_request = ThreeDRequest.model_validate(request)
-    from pipeline.three_d.services.scene_align_service import SceneAlignService
+    parsed_request = Sam3DSceneAlignRequest.model_validate(request)
+    from pipeline.generate.services.scene_align_service import SceneAlignService
     service = SceneAlignService()
     result = service.align(parsed_request)
     return result.model_dump(by_alias=True)
-
-
-def _run_rig_convert(request: dict[str, Any]) -> dict:
-    parsed_request = ConvertRequest.model_validate(request)
-    try:
-        from pipeline.rig.puppeteer.runner import PuppeteerRunner
-        work_dir = Path("/tmp/autorig-convert") / parsed_request.job_id
-        if work_dir.exists():
-            shutil.rmtree(work_dir, ignore_errors=True)
-        work_dir.mkdir(parents=True, exist_ok=True)
-
-        runner = PuppeteerRunner(work_dir, device="cuda:0")
-        input_ext = ".glb" if parsed_request.source_format == RigExportFormat.GLB else ".blend"
-        input_path = work_dir / f"source{input_ext}"
-        download_private_file(parsed_request.source_uri, str(input_path))
-
-        output_ext = ".glb" if parsed_request.target_format == RigExportFormat.GLB else ".blend"
-        output_path = work_dir / f"{parsed_request.job_id}{output_ext}"
-        if parsed_request.source_format == RigExportFormat.GLB and parsed_request.target_format == RigExportFormat.BPY:
-            runner.convert_glb_to_bpy(input_path, output_path)
-        elif parsed_request.source_format == RigExportFormat.BPY and parsed_request.target_format == RigExportFormat.GLB:
-            runner.convert_bpy_to_glb(input_path, output_path)
-        else:
-            raise ValueError("Unsupported conversion pair.")
-
-        output_uri = upload_private_file(
-            f"three-d/{parsed_request.user_id}/{parsed_request.job_id}/convert",
-            str(output_path),
-        )
-        mime_types = {
-            RigExportFormat.GLB: "model/gltf-binary",
-            RigExportFormat.BPY: "application/x-blender",
-        }
-        result = ConvertResponse(
-            job_id=parsed_request.job_id,
-            status=ConvertStatus.COMPLETED,
-            source_uri=parsed_request.source_uri,
-            source_format=parsed_request.source_format,
-            target_format=parsed_request.target_format,
-            source_mime_type=mime_types.get(parsed_request.source_format),
-            output_uri=output_uri,
-            output_mime_type=mime_types.get(parsed_request.target_format),
-        )
-        return result.model_dump(by_alias=True)
-    except Exception as exc:
-        mime_types = {
-            RigExportFormat.GLB: "model/gltf-binary",
-            RigExportFormat.BPY: "application/x-blender",
-        }
-        result = ConvertResponse(
-            job_id=parsed_request.job_id,
-            status=ConvertStatus.FAILED,
-            source_uri=parsed_request.source_uri,
-            source_format=parsed_request.source_format,
-            target_format=parsed_request.target_format,
-            source_mime_type=mime_types.get(parsed_request.source_format),
-            error=str(exc),
-        )
-        return result.model_dump(by_alias=True)
 
 
 @app.function(
@@ -525,18 +469,30 @@ def _run_rig_convert(request: dict[str, Any]) -> dict:
     env=ENV_COMMON,
     secrets=[*storage_secrets],
 )
-def autorig_job(request: dict) -> dict:
-    return _run_autorig(request)
+def puppeteer_job(request: dict) -> dict:
+    return _run_puppeteer(request)
 
 
 @app.function(
     image=image_rig,
-    timeout=20 * 60,
+    gpu=GPU_TYPE,
+    timeout=60 * 60,
     env=ENV_COMMON,
     secrets=[*storage_secrets],
 )
-def rig_convert_job(request: dict[str, Any]) -> dict:
-    return _run_rig_convert(request)
+def unirig_job(request: dict) -> dict:
+    return _run_unirig(request)
+
+
+@app.function(
+    image=image_rig,
+    gpu=GPU_TYPE,
+    timeout=60 * 60,
+    env=ENV_COMMON,
+    secrets=[*storage_secrets],
+)
+def puppeteer_animation_job(request: dict) -> dict:
+    return _run_puppeteer_animation(request)
 
 
 @app.function(
@@ -586,21 +542,16 @@ def scene_align_job(request: dict[str, Any]) -> dict:
 
 def _spawn_three_d_job(
     *,
-    request: ThreeDRequest,
-    pipeline: ThreeDPipeline,
+    request: Hunyuan3DRequest | Sam3DBodyRequest | Sam3DObjectsRequest | Sam3DSceneAlignRequest,
+    pipeline: GeneratePipeline,
     job_func,
-    mode_override: ThreeDMode | None = None,
 ) -> dict:
-    payload = request.model_copy(
-        update={"pipeline": pipeline, **({"mode": mode_override} if mode_override else {})}
-    ).model_dump(by_alias=True)
+    payload = request.model_copy(update={"pipeline": pipeline}).model_dump(by_alias=True)
     call = job_func.spawn(payload)
-    initial = ThreeDResponse(
+    initial = Hunyuan3DResponse(
         job_id=request.job_id,
-        status=ThreeDStatus.RUNNING,
-        mode=mode_override or request.mode,
-        pipeline=pipeline,
-        output=None,
+        status=GenerateStatus.RUNNING,
+        result=None,
     )
     return {"callId": call.object_id, "result": initial.model_dump(by_alias=True)}
 
@@ -612,61 +563,54 @@ def web_app():
 
     api_web_app = FastAPI()
 
-    @api_web_app.post("/rig")
-    def rig_submit(request: AutoRigRequest) -> dict:
-        call = autorig_job.spawn(request.model_dump(by_alias=True))
-        initial = AutoRigResponse(job_id=request.job_id, status=AutoRigStatus.RUNNING)
+    @api_web_app.post("/rig/puppeteer")
+    def puppeteer_submit(request: PuppeteerRequest) -> dict:
+        call = puppeteer_job.spawn(request.model_dump(by_alias=True))
+        initial = PuppeteerResponse(job_id=request.job_id, status=RigStatus.RUNNING)
         return {"callId": call.object_id, "result": initial.model_dump(by_alias=True)}
 
-    @api_web_app.post("/convert")
-    def convert_submit(request: ConvertRequest) -> dict:
-        call = rig_convert_job.spawn(request.model_dump(by_alias=True))
-        mime_types = {
-            RigExportFormat.GLB: "model/gltf-binary",
-            RigExportFormat.BPY: "application/x-blender",
-        }
-        initial = ConvertResponse(
-            job_id=request.job_id,
-            status=ConvertStatus.RUNNING,
-            source_uri=request.source_uri,
-            source_format=request.source_format,
-            target_format=request.target_format,
-            source_mime_type=mime_types.get(request.source_format),
-            output_mime_type=None,
-        )
+    @api_web_app.post("/rig/unirig")
+    def unirig_submit(request: UnirigRequest) -> dict:
+        call = unirig_job.spawn(request.model_dump(by_alias=True))
+        initial = UnirigResponse(job_id=request.job_id, status=RigStatus.RUNNING)
+        return {"callId": call.object_id, "result": initial.model_dump(by_alias=True)}
+
+    @api_web_app.post("/animate/puppeteer")
+    def puppeteer_animation_submit(request: PuppeteerAnimationRequest) -> dict:
+        call = puppeteer_animation_job.spawn(request.model_dump(by_alias=True))
+        initial = PuppeteerAnimationResponse(job_id=request.job_id, status=RigStatus.RUNNING)
         return {"callId": call.object_id, "result": initial.model_dump(by_alias=True)}
 
     @api_web_app.post("/3d/hunyuan")
-    def three_d_hunyuan_submit(request: ThreeDRequest) -> dict:
+    def three_d_hunyuan_submit(request: Hunyuan3DRequest) -> dict:
         return _spawn_three_d_job(
             request=request,
-            pipeline=ThreeDPipeline.HUNYUAN3D,
+            pipeline=GeneratePipeline.HUNYUAN3D,
             job_func=hunyuan_job,
         )
 
     @api_web_app.post("/3d/sam3d-body")
-    def three_d_sam3d_body_submit(request: ThreeDRequest) -> dict:
+    def three_d_sam3d_body_submit(request: Sam3DBodyRequest) -> dict:
         return _spawn_three_d_job(
             request=request,
-            pipeline=ThreeDPipeline.SAM_3D_BODY,
+            pipeline=GeneratePipeline.SAM_3D_BODY,
             job_func=sam3d_body_job,
         )
 
     @api_web_app.post("/3d/sam3d-objects")
-    def three_d_sam3d_objects_submit(request: ThreeDRequest) -> dict:
+    def three_d_sam3d_objects_submit(request: Sam3DObjectsRequest) -> dict:
         return _spawn_three_d_job(
             request=request,
-            pipeline=ThreeDPipeline.SAM_3D_OBJECTS,
+            pipeline=GeneratePipeline.SAM_3D_OBJECTS,
             job_func=sam3d_objects_job,
         )
 
     @api_web_app.post("/3d/scene-align")
-    def three_d_scene_align_submit(request: ThreeDRequest) -> dict:
+    def three_d_scene_align_submit(request: Sam3DSceneAlignRequest) -> dict:
         return _spawn_three_d_job(
             request=request,
-            pipeline=ThreeDPipeline.SAM_3D_SCENE_ALIGN,
+            pipeline=GeneratePipeline.SAM_3D_SCENE_ALIGN,
             job_func=scene_align_job,
-            mode_override=ThreeDMode.SCENE_ALIGN,
         )
 
     return api_web_app

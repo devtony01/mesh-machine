@@ -4,7 +4,7 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { useFiltersStore } from './filters.store';
 
 type UiState = {
-  workspace: 'rig' | 'three-d' | 'convert';
+  workspace: 'rig' | 'three-d';
   navbarOpened: boolean;
   jobsViewMode: 'list' | 'grid';
   showAdvancedFilters: boolean;

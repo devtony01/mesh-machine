@@ -16,7 +16,6 @@ import {
 } from '@mantine/core';
 import { shallow } from 'zustand/shallow';
 import {
-  IconArrowsMaximize,
   IconBell,
   IconCreditCard,
   IconGift,
@@ -40,7 +39,6 @@ import classes from './index.module.css';
 const workspaceTools = [
   { label: '3D', icon: IconCube, value: 'three-d' as const },
   { label: 'Rig', icon: IconRun, value: 'rig' as const },
-  { label: 'Convert', icon: IconArrowsMaximize, value: 'convert' as const },
 ];
 
 const navItems = [
@@ -181,7 +179,7 @@ const StudioPage = () => {
             <Paper className={classes.leftPanel} withBorder radius="md">
               <Group className={classes.panelHeader} justify="space-between" wrap="nowrap">
                 <Text fw={700}>
-                  {workspace === 'three-d' ? 'Generate Pipeline' : workspace === 'convert' ? 'Convert Pipeline' : 'Rig Pipeline'}
+                  {workspace === 'three-d' ? 'Generate Pipeline' : 'Rig Pipeline'}
                 </Text>
                 <ActionIcon
                   className={classes.primaryIconButton}

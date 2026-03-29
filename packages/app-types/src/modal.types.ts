@@ -1,19 +1,22 @@
 import { z } from 'zod';
 
 import {
-  convertRequestSchema,
-  convertResponseSchema,
   hunyuan3DRequestSchema,
   hunyuan3DResponseSchema,
   modalMediaSchema,
+  puppeteerAnimationRequestSchema,
+  puppeteerAnimationResponseSchema,
+  puppeteerSettingsSchema,
   puppeteerRequestSchema,
   puppeteerResponseSchema,
+  puppeteerAnimationSettingsSchema,
   sam3DBodyRequestSchema,
   sam3DBodyResponseSchema,
   sam3DObjectsRequestSchema,
   sam3DObjectsResponseSchema,
   sam3DSceneAlignRequestSchema,
   sam3DSceneAlignResponseSchema,
+  unirigSettingsSchema,
   unirigRequestSchema,
   unirigResponseSchema,
 } from 'schemas';
@@ -26,6 +29,9 @@ export interface ModalMediaParamsFrontend extends Omit<ModalMediaParams, 'file'>
 export interface ModalMediaParamsBackend extends Omit<ModalMediaParams, 'file'> {
   file?: BackendFile | '';
 }
+export type PuppeteerSettings = z.infer<typeof puppeteerSettingsSchema>;
+export type UnirigSettings = z.infer<typeof unirigSettingsSchema>;
+export type PuppeteerAnimationSettings = z.infer<typeof puppeteerAnimationSettingsSchema>;
 export type Hunyuan3DRequest = z.infer<typeof hunyuan3DRequestSchema>;
 export type Hunyuan3DResponse = z.infer<typeof hunyuan3DResponseSchema>;
 export type Sam3DBodyRequest = z.infer<typeof sam3DBodyRequestSchema>;
@@ -38,5 +44,5 @@ export type UnirigRequest = z.infer<typeof unirigRequestSchema>;
 export type UnirigResponse = z.infer<typeof unirigResponseSchema>;
 export type PuppeteerRequest = z.infer<typeof puppeteerRequestSchema>;
 export type PuppeteerResponse = z.infer<typeof puppeteerResponseSchema>;
-export type ConvertRequest = z.infer<typeof convertRequestSchema>;
-export type ConvertResponse = z.infer<typeof convertResponseSchema>;
+export type PuppeteerAnimationRequest = z.infer<typeof puppeteerAnimationRequestSchema>;
+export type PuppeteerAnimationResponse = z.infer<typeof puppeteerAnimationResponseSchema>;

@@ -1,0 +1,37 @@
+{
+    "name": "juicefs-node",
+    "type": "module",
+    "version": "0.0.0",
+    "main": "./dist/src/index.js",
+    "types": "./dist/src/index.d.ts",
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "tsc": "tsc --noEmit --watch",
+        "prettier": "prettier . --write --config .prettierrc.json",
+        "eslint": "eslint . --fix",
+        "precommit": "lint-staged"
+    },
+    "dependencies": {
+        "ffi-rs": "^1.2.8"
+    },
+    "devDependencies": {
+        "@types/node": "catalog:",
+        "eslint": "catalog:",
+        "eslint-config": "workspace:*",
+        "lint-staged": "catalog:",
+        "prettier": "catalog:",
+        "prettier-config": "workspace:*",
+        "tsconfig": "workspace:*",
+        "typescript": "catalog:"
+    },
+    "lint-staged": {
+        "*.ts": [
+            "eslint . --fix",
+            "bash -c 'tsc --noEmit'",
+            "prettier . --write"
+        ],
+        "*.{json,md}": [
+            "prettier . --write"
+        ]
+    }
+}

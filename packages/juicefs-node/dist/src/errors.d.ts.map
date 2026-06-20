@@ -1,0 +1,1 @@
+{"version":3,"file":"errors.d.ts","sourceRoot":"","sources":["../../src/errors.ts"],"names":[],"mappings":"AAsBA;;;;;;;;;;;GAWG;AAEH,qBAAa,YAAa,SAAQ,KAAK;aAKnB,KAAK,EAAE,MAAM;aAEb,YAAY,EAAE,MAAM;gBAJpC,OAAO,EAAE,MAAM,EAEC,KAAK,EAAE,MAAM,EAEb,YAAY,EAAE,MAAM;CAOvC;AAED;;;;;;;;;;;GAWG;AAEH,eAAO,MAAM,iBAAiB,GAAI,cAAc,MAAM,EAAE,YAAY,MAAM,iBAQvE,CAAC"}

@@ -2,23 +2,17 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from huggingface_hub import hf_hub_download
 
+from ...common.blender import run_blender_script
 from ...common.runner_base import RepoRunnerBase
-from ...common.constants import (
-    LIBGL_ALWAYS_SOFTWARE,
-    MESA_LOADER_DRIVER_OVERRIDE,
-    QT_QPA_PLATFORM,
-    SDL_VIDEODRIVER,
-)
 from ...common.file_upload import download_private_file
-from ..schema import AnimationSettings
+from ..artifacts import RigRunnerArtifacts
+from ..schema import PuppeteerRequest
 
 
 @dataclass(frozen=True)
@@ -33,11 +27,6 @@ class SkinningOutputs:
     skin_npy: Optional[Path]
 
 
-@dataclass(frozen=True)
-class AnimationOutputs:
-    output_dir: Path
-
-
 class PuppeteerRunner(RepoRunnerBase):
     def __init__(self, work_dir: Path, device: str = "cuda:0", puppeteer_root: Path | None = None):
         resolved_root = puppeteer_root or Path(os.getenv("PUPPETEER_ROOT", "/root/puppeteer"))
@@ -45,32 +34,8 @@ class PuppeteerRunner(RepoRunnerBase):
         self.puppeteer_root = resolved_root
         self.work_dir = work_dir
         self.device = device
-        animation_root = self.puppeteer_root / "animation"
-        self.env["PYTHONPATH"] = f"{self.puppeteer_root}:{animation_root}:{self.env.get('PYTHONPATH', '')}"
+        self.env["PYTHONPATH"] = f"{self.puppeteer_root}:{self.env.get('PYTHONPATH', '')}"
         self.env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "max_split_size_mb:128")
-        self._optimization_args_cache: dict[str, bool] = {}
-
-    def _run_blender(self, script_path: Path, script_args: list[str], cwd: Path) -> None:
-        env = self.env.copy()
-        env.pop("PYTHONPATH", None)
-        env.pop("PYTHONHOME", None)
-        env["PYTHONNOUSERSITE"] = "1"
-        env.setdefault("XDG_RUNTIME_DIR", "/tmp")
-        env.setdefault("WAYLAND_DISPLAY", "")
-        env.setdefault("DISPLAY", "")
-        env.setdefault("GDK_BACKEND", "none")
-        env.setdefault("SDL_VIDEODRIVER", SDL_VIDEODRIVER)
-        env.setdefault("QT_QPA_PLATFORM", QT_QPA_PLATFORM)
-        env.setdefault("LIBGL_ALWAYS_SOFTWARE", LIBGL_ALWAYS_SOFTWARE)
-        env.setdefault("MESA_LOADER_DRIVER_OVERRIDE", MESA_LOADER_DRIVER_OVERRIDE)
-        draco_lib = Path("/opt/blender_draco/libextern_draco.so")
-        if draco_lib.exists():
-            env.setdefault("BLENDER_EXTERN_DRACO_LIBRARY_PATH", str(draco_lib))
-        else:
-            env.setdefault("BLENDER_EXTERN_DRACO_LIBRARY_PATH", "/opt/blender_draco")
-        cmd = [sys.executable, str(script_path), *script_args]
-        self.logger.info("run blender(py) cmd=%s cwd=%s", " ".join(cmd), cwd)
-        subprocess.run(cmd, cwd=str(cwd), env=env, check=True)
 
     def ensure_weights(self) -> None:
         hf_token = (
@@ -147,18 +112,6 @@ class PuppeteerRunner(RepoRunnerBase):
             local_dir=self.puppeteer_root / "skinning/third_partys/PartField/ckpt",
         )
 
-        # animation weights (animation expects under animation/third_partys)
-        _hf_download(
-            repo_id="facebook/cotracker3",
-            filename="scaled_offline.pth",
-            local_dir=self.puppeteer_root / "animation/third_partys/co_tracker/ckpt",
-        )
-        _hf_download(
-            repo_id="depth-anything/Video-Depth-Anything-Large",
-            filename="video_depth_anything_vitl.pth",
-            local_dir=self.puppeteer_root / "animation/third_partys/Video_Depth_Anything/ckpt",
-        )
-
         # ensure Michelangelo symlink for skinning
         link_path = self.puppeteer_root / "skinning/third_partys/Michelangelo"
         target_path = self.puppeteer_root / "skeleton/third_partys/Michelangelo"
@@ -176,13 +129,18 @@ class PuppeteerRunner(RepoRunnerBase):
         inputs_dir = self.work_dir / "inputs"
         mesh_dir = inputs_dir / "meshes"
         mesh_dir.mkdir(parents=True, exist_ok=True)
-        ext = Path(mesh_url).suffix.lower()
+        local_mesh_path = Path(mesh_url)
+        source_is_local = local_mesh_path.exists()
+        ext = local_mesh_path.suffix.lower()
         if not ext and "?" in mesh_url:
             ext = Path(mesh_url.split("?", 1)[0]).suffix.lower()
 
         if ext == ".glb":
             glb_path = mesh_dir / f"{name}.glb"
-            download_private_file(mesh_url, str(glb_path))
+            if source_is_local:
+                shutil.copy2(local_mesh_path, glb_path)
+            else:
+                download_private_file(mesh_url, str(glb_path))
             convert_dir = self.work_dir / "glb_convert"
             convert_dir.mkdir(parents=True, exist_ok=True)
             # read_rig_mesh_from_glb expects glbs/rigs/meshes under cwd
@@ -194,10 +152,11 @@ class PuppeteerRunner(RepoRunnerBase):
             meshes_dir.mkdir(parents=True, exist_ok=True)
             shutil.copy2(glb_path, glbs_dir / glb_path.name)
 
-            self._run_blender(
+            run_blender_script(
                 self.puppeteer_root / "skeleton/data_utils/read_rig_mesh_from_glb.py",
                 [],
                 cwd=convert_dir,
+                env=self.env,
             )
 
             obj_path = meshes_dir / f"{glb_path.stem}.obj"
@@ -205,7 +164,10 @@ class PuppeteerRunner(RepoRunnerBase):
             return obj_path, rig_path if rig_path.exists() else None
 
         mesh_path = mesh_dir / f"{name}.obj"
-        download_private_file(mesh_url, str(mesh_path))
+        if source_is_local:
+            shutil.copy2(local_mesh_path, mesh_path)
+        else:
+            download_private_file(mesh_url, str(mesh_path))
         if mtl_uri:
             mtl_name = None
             try:
@@ -236,6 +198,41 @@ class PuppeteerRunner(RepoRunnerBase):
         if texture_uris:
             self._download_texture_uris(texture_uris, mesh_dir)
         return mesh_path, None
+
+    def run(self, request: PuppeteerRequest) -> RigRunnerArtifacts:
+        self.ensure_repo()
+        self.ensure_weights()
+
+        mesh_path, provided_rig_path = self.prepare_mesh(
+            request.mesh_uri,
+            request.job_id,
+            mtl_uri=request.mtl_uri,
+            texture_uris=request.texture_uris,
+        )
+
+        if provided_rig_path and provided_rig_path.exists():
+            rig_txt = provided_rig_path
+            skeleton_obj = None
+        elif request.rig_uri:
+            rig_dir = self.work_dir / "results" / "provided_rig"
+            rig_dir.mkdir(parents=True, exist_ok=True)
+            rig_txt = rig_dir / f"{request.job_id}.txt"
+            download_private_file(request.rig_uri, str(rig_txt))
+            skeleton_obj = None
+        else:
+            rigging = self.run_skeleton(mesh_path)
+            rig_txt = rigging.rig_txt
+            skeleton_obj = rigging.skeleton_obj
+
+        skinning = self.run_skinning(mesh_path.parent, rig_txt.parent)
+
+        return RigRunnerArtifacts(
+            mesh_path=mesh_path,
+            rig_path=skinning.rig_txt if skinning.rig_txt.exists() else rig_txt,
+            skeleton_path=skeleton_obj,
+            skin_weights_path=skinning.skin_npy if skinning.skin_npy and skinning.skin_npy.exists() else None,
+            metadata={"engine": "puppeteer"},
+        )
 
     def _download_mtl_textures(self, mtl_path: Path, mtl_uri: str, mesh_dir: Path) -> None:
         try:
@@ -282,116 +279,6 @@ class PuppeteerRunner(RepoRunnerBase):
                 download_private_file(uri, str(dest))
             except Exception as exc:
                 self.logger.warning("failed to download texture uri=%s error=%r", uri, exc)
-
-    def prepare_video(self, video_url: str, seq_dir: Path) -> Path:
-        video_path = seq_dir / "input.mp4"
-        download_private_file(video_url, str(video_path))
-        return video_path
-
-    def prepare_video_source(self, motion_source: str | Path, seq_dir: Path) -> Path:
-        video_path = seq_dir / "input.mp4"
-        source_path: Optional[Path] = None
-        if isinstance(motion_source, Path):
-            source_path = motion_source
-        else:
-            candidate = Path(motion_source)
-            if candidate.exists():
-                source_path = candidate
-        if source_path is not None:
-            shutil.copy2(source_path, video_path)
-            return video_path
-        return self.prepare_video(str(motion_source), seq_dir)
-
-    def generate_motion_video(
-        self,
-        mesh_obj: Path,
-        job_id: str,
-        settings: AnimationSettings,
-    ) -> Path:
-        if mesh_obj.suffix.lower() != ".obj":
-            raise ValueError(f"generate_motion_video expects OBJ mesh, got: {mesh_obj}")
-        i2v_dir = self.work_dir / "generated_motion"
-        i2v_dir.mkdir(parents=True, exist_ok=True)
-
-        first_frame = i2v_dir / f"{job_id}_first_frame.png"
-        output_video = i2v_dir / f"{job_id}_motion.mp4"
-
-        render_script = self.puppeteer_root / "animation" / "utils" / "render_first_frame.py"
-        if not render_script.exists():
-            raise FileNotFoundError(f"Render script not found: {render_script}")
-
-        # Use upstream first-frame renderer (renders multiple views). Pick one view for I2V seed.
-        self._run(
-            [
-                sys.executable,
-                str(render_script),
-                "--input_path",
-                str(self.work_dir / "inputs"),
-                "--seq_name",
-                mesh_obj.stem,
-                "--size",
-                "512",
-                "--device",
-                self.device,
-            ],
-            cwd=self.puppeteer_root / "animation",
-        )
-        first_frames_dir = self.work_dir / "inputs" / mesh_obj.stem / "first_frames"
-        preferred = first_frames_dir / "render_front_left.png"
-        if preferred.exists():
-            shutil.copy2(preferred, first_frame)
-        else:
-            candidates = sorted(first_frames_dir.glob("render_*.png"))
-            if not candidates:
-                raise RuntimeError(f"No first-frame renders found at {first_frames_dir}")
-            shutil.copy2(candidates[0], first_frame)
-
-        i2v_script = Path(__file__).resolve().parent / "run_i2v.py"
-        prompt = settings.i2v_prompt or f"single character motion, clean background, cinematic, smooth walk cycle"
-        cmd = [
-            sys.executable,
-            str(i2v_script),
-            "--image-path",
-            str(first_frame),
-            "--output-video",
-            str(output_video),
-            "--prompt",
-            prompt,
-            "--negative-prompt",
-            settings.i2v_negative_prompt or "",
-            "--num-frames",
-            str(max(8, int(settings.i2v_num_frames))),
-            "--num-inference-steps",
-            str(max(1, int(settings.i2v_num_inference_steps))),
-            "--guidance-scale",
-            str(float(settings.i2v_guidance_scale)),
-            "--height",
-            str(max(128, int(settings.i2v_height))),
-            "--width",
-            str(max(128, int(settings.i2v_width))),
-            "--fps",
-            str(max(1, int(settings.i2v_fps))),
-        ]
-        self._run(cmd, cwd=self.puppeteer_root)
-
-        if not output_video.exists():
-            raise RuntimeError(f"I2V generation failed, output missing: {output_video}")
-        return output_video
-
-    def _optimization_supports(self, flag: str) -> bool:
-        if flag in self._optimization_args_cache:
-            return self._optimization_args_cache[flag]
-
-        optimization_file = self.puppeteer_root / "animation" / "optimization.py"
-        try:
-            text = optimization_file.read_text(errors="ignore")
-        except OSError:
-            self._optimization_args_cache[flag] = False
-            return False
-
-        supported = flag in text
-        self._optimization_args_cache[flag] = supported
-        return supported
 
     def run_skeleton(self, mesh_path: Path) -> RiggingOutputs:
         output_dir = self.work_dir / "results"
@@ -457,198 +344,3 @@ class PuppeteerRunner(RepoRunnerBase):
         rig_txt = output_dir / "generate" / f"{file_name}_skin.txt"
         skin_npy = output_dir / "generate" / f"{file_name}_skin.npy"
         return SkinningOutputs(rig_txt=rig_txt, skin_npy=skin_npy if skin_npy.exists() else None)
-
-    def run_animation(
-        self,
-        mesh_obj: Path,
-        rig_txt: Path,
-        motion_source: str | Path,
-        settings: AnimationSettings,
-    ) -> AnimationOutputs:
-        if mesh_obj.suffix.lower() != ".obj":
-            raise ValueError(f"run_animation expects OBJ mesh, got: {mesh_obj}")
-        inputs_dir = self.work_dir / "inputs"
-        seq_name = mesh_obj.stem
-        seq_dir = inputs_dir / seq_name
-        objs_dir = seq_dir / "objs"
-        self._ensure_dir(objs_dir)
-
-        shutil.copy2(mesh_obj, objs_dir / "mesh.obj")
-        shutil.copy2(rig_txt, objs_dir / "rig.txt")
-        self.prepare_video_source(motion_source, seq_dir)
-
-        imgs_dir = seq_dir / "imgs"
-        self._ensure_dir(imgs_dir)
-        img_size = int(settings.img_size)
-        vf_expr = f"fps={settings.fps}"
-        ffmpeg_cmd = [
-            "ffmpeg",
-            "-i",
-            str(seq_dir / "input.mp4"),
-            "-vf",
-            vf_expr,
-            str(imgs_dir / "frame_%04d.png"),
-            "-y",
-        ]
-        if settings.frame_count is not None:
-            ffmpeg_cmd.extend(["-frames:v", str(max(1, int(settings.frame_count)))])
-        self._run(
-            ffmpeg_cmd,
-            cwd=self.work_dir,
-        )
-
-        self._run(
-            [
-                sys.executable,
-                "utils/save_flow.py",
-                "--input_path",
-                str(inputs_dir),
-                "--seq_name",
-                seq_name,
-            ],
-            cwd=self.puppeteer_root / "animation",
-        )
-
-        output_dir = self.work_dir / "results" / "animation"
-        self._ensure_dir(output_dir)
-
-        base_cmd = [
-            sys.executable,
-            "optimization.py",
-            "--save_path",
-            str(output_dir),
-            "--iter",
-            str(settings.optimizer.steps),
-            "--input_path",
-            str(inputs_dir),
-            "--seq_name",
-            seq_name,
-            "--save_name",
-            "autorig",
-            "--main_renderer",
-            settings.main_renderer,
-            "--additional_renderers",
-            ",".join(settings.additional_renderers),
-            "--img_fps",
-            str(settings.fps),
-            "--flow_wt",
-            str(settings.loss_weights.optical_flow),
-            "--depth_wt",
-            str(settings.loss_weights.depth),
-            "--mask_wt",
-            str(settings.loss_weights.silhouette),
-            "--proj_joint_wt",
-            str(settings.loss_weights.reprojection_joint),
-            "--proj_vert_wt",
-            str(settings.loss_weights.reprojection_vert),
-            "--smooth_weight",
-            str(settings.loss_weights.motion_smoothness),
-            "--root_smooth_weight",
-            str(settings.loss_weights.root_smoothness),
-            "--coherence_weight",
-            str(settings.loss_weights.coherence),
-            "--device",
-            self.device,
-            "--lr",
-            str(settings.optimizer.learning_rate),
-            "--min_lr",
-            str(settings.optimizer.min_learning_rate),
-            "--warm_lr",
-            str(settings.optimizer.warm_learning_rate),
-        ]
-        if self._optimization_supports("--warmup_steps"):
-            base_cmd.extend(["--warmup_steps", str(settings.optimizer.warmup_steps)])
-        if settings.gauss_filter:
-            base_cmd.append("--gauss_filter")
-        cmd = base_cmd + ["--img_size", str(img_size)]
-        self._run_capture(cmd, cwd=self.puppeteer_root / "animation")
-
-        return AnimationOutputs(output_dir=output_dir / seq_name / "autorig")
-
-    def export_fbx(self, mesh_obj: Path, rig_txt: Path, output_path: Path) -> None:
-        script_path = self.puppeteer_root / "export.py"
-        if not script_path.exists():
-            raise FileNotFoundError(f"FBX export script not found: {script_path}")
-        self._run_blender(
-            script_path,
-            ["--mesh", str(mesh_obj), "--rig", str(rig_txt), "--output", str(output_path)],
-            cwd=self.puppeteer_root,
-        )
-
-    def export_glb(
-        self,
-        mesh_obj: Path,
-        rig_txt: Path,
-        output_path: Path,
-        animation_dir: Optional[Path] = None,
-        fps: Optional[int] = None,
-    ) -> None:
-        script_path = Path(__file__).resolve().parent / "blender_export.py"
-        if not script_path.exists():
-            raise FileNotFoundError(f"GLB export script not found: {script_path}")
-        args = ["--mesh", str(mesh_obj), "--rig", str(rig_txt), "--output", str(output_path)]
-        if animation_dir is not None:
-            args.extend(["--motion-dir", str(animation_dir)])
-        if fps is not None:
-            args.extend(["--fps", str(int(fps))])
-        self._run_blender(
-            script_path,
-            [*args, "--output-format", "glb"],
-            cwd=self.puppeteer_root,
-        )
-
-    def export_bpy(
-        self,
-        mesh_obj: Path,
-        rig_txt: Path,
-        output_path: Path,
-        animation_dir: Optional[Path] = None,
-        fps: Optional[int] = None,
-    ) -> None:
-        script_path = Path(__file__).resolve().parent / "blender_export.py"
-        if not script_path.exists():
-            raise FileNotFoundError(f"BPY export script not found: {script_path}")
-        args = ["--mesh", str(mesh_obj), "--rig", str(rig_txt), "--output", str(output_path)]
-        if animation_dir is not None:
-            args.extend(["--motion-dir", str(animation_dir)])
-        if fps is not None:
-            args.extend(["--fps", str(int(fps))])
-        self._run_blender(
-            script_path,
-            [*args, "--output-format", "bpy"],
-            cwd=self.puppeteer_root,
-        )
-
-    def convert_glb_to_bpy(self, glb_path: Path, output_path: Path) -> None:
-        script_path = Path(__file__).resolve().parent / "blender_transcode.py"
-        if not script_path.exists():
-            raise FileNotFoundError(f"Transcode script not found: {script_path}")
-        self._run_blender(
-            script_path,
-            [
-                "--input",
-                str(glb_path),
-                "--output",
-                str(output_path),
-                "--to",
-                "bpy",
-            ],
-            cwd=self.puppeteer_root,
-        )
-
-    def convert_bpy_to_glb(self, bpy_path: Path, output_path: Path) -> None:
-        script_path = Path(__file__).resolve().parent / "blender_transcode.py"
-        if not script_path.exists():
-            raise FileNotFoundError(f"Transcode script not found: {script_path}")
-        self._run_blender(
-            script_path,
-            [
-                "--input",
-                str(bpy_path),
-                "--output",
-                str(output_path),
-                "--to",
-                "glb",
-            ],
-            cwd=self.puppeteer_root,
-        )

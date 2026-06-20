@@ -8,9 +8,12 @@ import { enqueueJob, jobService } from 'resources/job';
 
 async function handler(ctx: AppKoaContext<UnirigRequest>) {
   const { user } = ctx.state;
+  const projectId = ctx.validatedData.projectId ?? null;
   const job = await jobService.insertOne({
     userId: user._id,
-    projectId: ctx.validatedData.projectId ?? null,
+    projectId,
+    nodeId: null,
+    path: null,
     inferenceId: null,
     type: JobType.Rig,
     pipeline: 'unirig',
@@ -23,7 +26,7 @@ async function handler(ctx: AppKoaContext<UnirigRequest>) {
   await enqueueJob({
     jobType: JobType.Rig,
     pipeline: 'unirig',
-    request: { ...ctx.validatedData, jobId: job._id, userId: user._id },
+    request: { ...ctx.validatedData, nodeId: null, path: null, jobId: job._id, userId: user._id },
   });
 
   ctx.body = job;

@@ -5,10 +5,10 @@ import { apiService } from 'services';
 
 import {
   ApiError,
-  ConvertRequest,
+  FrontendFile,
   Hunyuan3DRequest,
   Job,
-  ModalMediaParamsFrontend,
+  PuppeteerAnimationRequest,
   PuppeteerRequest,
   Sam3DBodyRequest,
   Sam3DObjectsRequest,
@@ -18,31 +18,35 @@ import {
 
 export interface UploadMediaResponse {
   uris: string[];
+  nodeId?: string;
+  fileId?: string;
 }
 
 type UploadMediaOptions = {
   projectId?: string | null;
-  pipeline?: string;
-  field?: string;
+  nodeId?: string | null;
 };
 
-const buildUploadUrl = ({ projectId, pipeline, field }: UploadMediaOptions) => {
-  const params = new URLSearchParams();
-  if (projectId) params.set('projectId', projectId);
-  if (pipeline) params.set('pipeline', pipeline);
-  if (field) params.set('field', field);
-  const query = params.toString();
-  return query ? `/modal/uploads?${query}` : '/modal/uploads';
+type UploadMediaParams = {
+  file: FrontendFile;
 };
 
 export const useUploadMedia = (options: UploadMediaOptions) =>
-  useMutation<UploadMediaResponse, ApiError, ModalMediaParamsFrontend>({
-    mutationFn: (data) => apiService.post(buildUploadUrl(options), serialize(data)),
-  });
+  useMutation<UploadMediaResponse, ApiError, UploadMediaParams>({
+    mutationFn: async ({ file }) => {
+      const payload = serialize({
+        projectId: options.projectId ?? undefined,
+        nodeId: options.nodeId ?? undefined,
+        file,
+      });
+      const response = await apiService.post('/files/upload', payload);
 
-export const useDeleteMedia = () =>
-  useMutation<{ deleted: number }, ApiError, { uris: string[] }>({
-    mutationFn: (data) => apiService.delete('/modal/uploads', data),
+      return {
+        uris: response?.file?.uri ? [response.file.uri] : [],
+        nodeId: response?.node?._id,
+        fileId: response?.file?._id,
+      };
+    },
   });
 
 export const useHunyuan3D = () =>
@@ -75,7 +79,7 @@ export const usePuppeteer = () =>
     mutationFn: (data) => apiService.post('/modal/puppeteer', data),
   });
 
-export const useConvert = () =>
-  useMutation<Job, ApiError, ConvertRequest>({
-    mutationFn: (data) => apiService.post('/modal/convert', data),
+export const usePuppeteerAnimation = () =>
+  useMutation<Job, ApiError, PuppeteerAnimationRequest>({
+    mutationFn: (data) => apiService.post('/modal/puppeteer-animation', data),
   });

@@ -101,8 +101,7 @@ const JobList = () => {
 
   const type = useMemo(() => {
     if (list === 'rig') return JobType.Rig;
-    if (list === 'three-d') return JobType.Generate;
-    return undefined;
+    return JobType.Generate;
   }, [list]);
 
   const listParams = useMemo(
@@ -184,7 +183,7 @@ const JobList = () => {
           leftSection={<IconSearch size={15} stroke={1.8} />}
           value={searchInput}
           onChange={(event) => setSearchInput(event.currentTarget.value)}
-          placeholder={list === 'convert' ? 'Search all jobs' : `Search ${list} jobs`}
+          placeholder={`Search ${list} jobs`}
         />
         <Button
           className={classes.uploadButton}

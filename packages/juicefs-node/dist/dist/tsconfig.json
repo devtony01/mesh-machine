@@ -1,0 +1,15 @@
+{
+    "extends": "tsconfig/nodejs.json",
+    "compilerOptions": {
+        "rootDir": ".",
+        "outDir": "dist",
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "declaration": true,
+        "declarationMap": true,
+        "paths": {
+            "*": ["./src/*"]
+        }
+    },
+    "include": ["**/*.ts", "**/*.json"]
+}

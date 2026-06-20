@@ -57,3 +57,33 @@ pnpm run docker
     ```
 
 You can also run infrastructure services separately using the `./bin/start.sh` bash script.
+
+## JuiceFS Local Setup
+
+Local JuiceFS development uses:
+- Redis for metadata
+- MinIO for S3-compatible object storage
+- the built host `juicefs` CLI for formatting
+
+Start the infrastructure first:
+
+```sh
+pnpm run infra
+```
+
+Format the local JuiceFS volume once:
+
+```sh
+pnpm run juicefs:setup
+```
+
+This setup is idempotent. If the metadata backend is already formatted, the script exits after verification.
+
+By default the setup script looks for the CLI at `./bin/juicefs-cli` and then falls back to `/tmp/juicefs-cli`. You can override that with `JUICEFS_CLI_BIN`.
+
+After the volume exists, the API and `juicefs-node` package can point at the same:
+- `JUICEFS_VOLUME`
+- `JUICEFS_META`
+- object storage backend
+
+User home directories are not created by the setup script. They are created later by the app flow through the filesystem service during user bootstrap.

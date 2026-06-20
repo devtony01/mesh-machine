@@ -74,7 +74,7 @@ const ThreeD = () => {
 
   const imageUri = watch('imageUri');
 
-  const uploadMedia = modalApi.useUploadMedia({ projectId, pipeline, field: 'image' });
+  const uploadMedia = modalApi.useUploadMedia({ projectId });
   const hunyuan3d = modalApi.useHunyuan3D();
   const sam3dBody = modalApi.useSam3DBody();
   const sam3dObjects = modalApi.useSam3DObjects();

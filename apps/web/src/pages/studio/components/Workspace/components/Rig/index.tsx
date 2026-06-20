@@ -58,8 +58,8 @@ const Rig = () => {
 
   const meshUri = watch('meshUri');
 
-  const meshUpload = modalApi.useUploadMedia({ projectId, pipeline: mode, field: 'mesh' });
-  const textureUpload = modalApi.useUploadMedia({ projectId, pipeline: mode, field: 'texture' });
+  const meshUpload = modalApi.useUploadMedia({ projectId });
+  const textureUpload = modalApi.useUploadMedia({ projectId });
   const unirig = modalApi.useUnirig();
   const puppeteer = modalApi.usePuppeteer();
 

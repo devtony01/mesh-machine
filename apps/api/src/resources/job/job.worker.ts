@@ -39,7 +39,7 @@ const defaultQueueJobOptions: QueueJobOptions = {
 const buildQueueName = (name: string) => `${name}-${config.APP_ENV}`;
 const queueName = buildQueueName('jobs');
 const jobName = 'job';
-let queue = createQueue(queueName);
+let queue = createQueue(queueName); 
 
 export const enqueueJob = async <T extends JobIdentity>(
   payload: JobPayload<T>,
@@ -48,7 +48,7 @@ export const enqueueJob = async <T extends JobIdentity>(
   await queue.add(jobName, payload, options);
 };
 
-export const startJobWorker = () => {
+export const startJobWorker = () => { // todo: pass in function to run
   if (!config.REDIS_URI) return null;
 
   const worker = createWorker<JobPayload<unknown>>(
@@ -74,3 +74,13 @@ export const startJobWorker = () => {
 };
 
 startJobWorker();
+
+// todo: 
+// move generic worker, enqueue job function to root: src/, for general use
+// use signature:
+//  Job {
+//       subject: project id
+//       object: payload - type 'any'
+// }
+
+// call startJobWorker from modal 

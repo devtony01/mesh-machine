@@ -1,13 +1,15 @@
 import { z } from 'zod';
 
-import { MODAL } from 'app-constants';
-import { ExportFormat, JobStatus, JobType } from 'enums';
+import { JobStatus } from 'enums';
 
-import { fileSchema } from './common.schema';
-import { jobResultSchema } from './job.schema';
+const exportFormatSchema = z.enum(['glb', 'bpy', 'fbx']);
 
-export const modalMediaSchema = z.object({
-  file: z.union([fileSchema(MODAL.MAX_FILE_SIZE, MODAL.ACCEPTED_FILE_TYPES).nullable(), z.literal('')]),
+export const puppeteerSettingsSchema = z.object({
+  exportFormats: z.array(exportFormatSchema).default(['glb']),
+});
+
+export const unirigSettingsSchema = z.object({
+  exportFormats: z.array(exportFormatSchema).default(['glb']),
 });
 
 const lossWeightsSchema = z.object({
@@ -25,10 +27,21 @@ const optimizerSettingsSchema = z.object({
   warmupSteps: z.number().int().nonnegative().default(50),
 });
 
-const animationSettingsSchema = z.object({
+export const puppeteerAnimationSettingsSchema = z.object({
   fps: z.number().int().positive().default(8),
   imgSize: z.number().int().positive().default(512),
   frameCount: z.number().int().positive().nullable().optional(),
+  mainRenderer: z.string().min(1).default('front'),
+  additionalRenderers: z.array(z.string().min(1)).default(['back', 'right', 'left']),
+  i2vPrompt: z.string().trim().max(10_000).nullable().optional(),
+  i2vNegativePrompt: z.string().trim().max(10_000).nullable().optional(),
+  i2vNumFrames: z.number().int().positive().default(49),
+  i2vNumInferenceSteps: z.number().int().positive().default(30),
+  i2vGuidanceScale: z.number().positive().default(1),
+  i2vHeight: z.number().int().positive().default(544),
+  i2vWidth: z.number().int().positive().default(960),
+  i2vFps: z.number().int().positive().default(10),
+  gaussFilter: z.boolean().default(false),
   lossWeights: lossWeightsSchema.default({
     silhouette: 1,
     reprojectionJoint: 1.5,
@@ -42,136 +55,209 @@ const animationSettingsSchema = z.object({
     learningRate: 1e-2,
     warmupSteps: 50,
   }),
+  exportFormats: z.array(exportFormatSchema).default(['glb']),
 });
 
-// Hunyuan 3D
-export const hunyuan3DRequestSchema = jobIdentitySchema.extend({
-export const hunyuan3DRequestSchema = z.object({
-  projectId: z.string().min(1).nullable().optional(),
-  prompt: z.string().trim().max(10_000).nullable().optional(),
-  imageUri: z.url().nullable().optional(),
-  meshUri: z.url().nullable().optional(),
-  metadata: z.record(z.string(), z.any()).optional(),
-});
+export const hunyuan3DRequestSchema = z
+  .object({
+    projectId: z.string().min(1).nullable().optional(),
+    nodeId: z.string().min(1).nullable().optional(),
+    prompt: z.string().trim().max(10_000).nullable().optional(),
+    imageUri: z.url().nullable().optional(),
+    metadata: z.record(z.string(), z.any()).optional(),
+  })
+  .refine((value) => Boolean(value.prompt?.trim() || value.imageUri), {
+    message: 'Provide either a prompt or an imageUri.',
+  });
 
 export const hunyuan3DResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  result: jobResultSchema.optional().nullable(),
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({
+        meshUri: z.url().nullable().optional(),
+        textureUris: z.array(z.url()).default([]),
+        previewImageUri: z.url().nullable().optional(),
+        outputMimeType: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
 
-// SAM 3D Body
 export const sam3DBodyRequestSchema = z.object({
   projectId: z.string().min(1).nullable().optional(),
-  prompt: z.string().trim().max(10_000).nullable().optional(),
-  imageUri: z.url().nullable().optional(),
-  meshUri: z.url().nullable().optional(),
+  nodeId: z.string().min(1).nullable().optional(),
+  imageUri: z.url(),
   metadata: z.record(z.string(), z.any()).optional(),
 });
 
 export const sam3DBodyResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  result: jobResultSchema.optional().nullable(),
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({
+        meshUri: z.url().nullable().optional(),
+        previewImageUri: z.url().nullable().optional(),
+        outputMimeType: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
 
-// SAM 3D Objects
 export const sam3DObjectsRequestSchema = z.object({
   projectId: z.string().min(1).nullable().optional(),
+  nodeId: z.string().min(1).nullable().optional(),
   prompt: z.string().trim().max(10_000).nullable().optional(),
-  imageUri: z.url().nullable().optional(),
-  meshUri: z.url().nullable().optional(),
+  imageUri: z.url(),
   metadata: z.record(z.string(), z.any()).optional(),
 });
 
 export const sam3DObjectsResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  result: jobResultSchema.optional().nullable(),
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({
+        meshUri: z.url().nullable().optional(),
+        previewImageUri: z.url().nullable().optional(),
+        outputMimeType: z.string().nullable().optional(),
+      })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
 
-// SAM 3D Scene Align
-export const sam3DSceneAlignRequestSchema = z.object({
-  projectId: z.string().min(1).nullable().optional(),
-  prompt: z.string().trim().max(10_000).nullable().optional(),
-  imageUri: z.url().nullable().optional(),
-  meshUri: z.url().nullable().optional(),
-  metadata: z.record(z.string(), z.any()).optional(),
-});
+export const sam3DSceneAlignRequestSchema = z
+  .object({
+    projectId: z.string().min(1).nullable().optional(),
+    nodeId: z.string().min(1).nullable().optional(),
+    imageUri: z.url().nullable().optional(),
+    meshUri: z.url().nullable().optional(),
+    metadata: z.record(z.string(), z.any()).optional(),
+  })
+  .refine((value) => Boolean(value.imageUri || value.meshUri), {
+    message: 'Provide at least an imageUri or meshUri.',
+  });
 
 export const sam3DSceneAlignResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  result: jobResultSchema.optional().nullable(), //todo: run scene align txt result into blender to get the aligned meshUri
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({
+        alignedSceneUri: z.url().nullable().optional(),
+        alignedObjectUris: z.array(z.url()).default([]),
+        outputMimeType: z.string().nullable().optional(),
+
+    })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
 
-// Unirig
 export const unirigRequestSchema = z.object({
   projectId: z.string().min(1).nullable().optional(),
+  nodeId: z.string().min(1).nullable().optional(),
   meshUri: z.url(),
   mtlUri: z.url().nullable().optional(),
   textureUris: z.array(z.url()).nullable().optional(),
   rigUri: z.url().nullable().optional(),
-  motionUri: z.url().nullable().optional(),
-  motionType: z.string().min(1).optional(),
-  settings: animationSettingsSchema.optional(),
+  settings: unirigSettingsSchema.optional(),
   metadata: z.record(z.string(), z.any()).optional(),
 });
 
 export const unirigResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  result: jobResultSchema.optional().nullable(),
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({
+        meshUri: z.url().nullable().optional(),
+        rigUri: z.url().nullable().optional(),
+        skeletonUri: z.url().nullable().optional(),
+        skinWeightsUri: z.url().nullable().optional(),
+        outputMimeType: z.string().nullable().optional(),
+      })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
 
-// Puppeteer
 export const puppeteerRequestSchema = z.object({
   projectId: z.string().min(1).nullable().optional(),
+  nodeId: z.string().min(1).nullable().optional(),
   meshUri: z.url(),
   mtlUri: z.url().nullable().optional(),
   textureUris: z.array(z.url()).nullable().optional(),
   rigUri: z.url().nullable().optional(),
-  motionUri: z.url().nullable().optional(),
-  motionType: z.string().min(1).optional(),
-  settings: animationSettingsSchema.optional(),
+  settings: puppeteerSettingsSchema.optional(),
   metadata: z.record(z.string(), z.any()).optional(),
 });
 
 export const puppeteerResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  result: jobResultSchema.optional().nullable(),
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({
+        meshUri: z.url().nullable().optional(),
+        rigUri: z.url().nullable().optional(),
+        skeletonUri: z.url().nullable().optional(),
+        skinWeightsUri: z.url().nullable().optional(),
+        outputMimeType: z.string().nullable().optional(),
+
+    })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
 
-// Convert
-export const convertRequestSchema = z.object({
+export const puppeteerAnimationRequestSchema = z.object({
   projectId: z.string().min(1).nullable().optional(),
-  sourceJobId: z.string().min(1),
-  sourceFormat: z.enum(ExportFormat),
-  targetFormat: z.enum(ExportFormat),
+  nodeId: z.string().min(1).nullable().optional(),
+  meshUri: z.url(),
+  rigUri: z.url(),
+  mtlUri: z.url().nullable().optional(),
+  textureUris: z.array(z.url()).nullable().optional(),
+  motionVideoUri: z.url().nullable().optional(),
+  settings: puppeteerAnimationSettingsSchema.optional(),
+  metadata: z.record(z.string(), z.any()).optional(),
 });
 
-export const convertResponseSchema = z.object({
+export const puppeteerAnimationResponseSchema = z.object({
   jobId: z.string().min(1),
   status: z.enum(JobStatus),
-  sourceJobId: z.string().min(1),
-  sourceUri: z.url(),
-  sourceFormat: z.enum(ExportFormat),
-  targetFormat: z.enum(ExportFormat),
-  sourceMimeType: z.string().nullable().optional(),
-  result: jobResultSchema.optional().nullable(),
-  metrics: z.record(z.string(), z.any()).optional().nullable(),
+  result: z.object({ // todo: use this result signature for all responses
+        meshUri: z.url().nullable().optional(),
+        animationUri: z.url().nullable().optional(),
+        motionVideoUri: z.url().nullable().optional(),
+        outputMimeType: z.string().nullable().optional(),
+      })
+    .nullable()
+    .optional(),
+  metrics: z.record(z.string(), z.any()).nullable().optional(),
   error: z.string().nullable().optional(),
 });
+
+import { ModalJobStatus, ModalJobType } from 'enums';
+
+export const modalJobStatusSchema = z.enum(ModalJobStatus);
+
+export const modalJobSchema = dbSchema.extend({
+  projectId: z.string().min(1).nullable().optional(),
+  inferenceId: z.string().nullable().optional(),
+  bookmarked: z.boolean().default(false),
+  // type - enum modalJobTypeSchema
+  // status - enum modalJobStatusSchema
+  // data - type z.record(z.string(), z.any()).nullable().optional(),
+});
+
+// todo: make job schema generic
+// suggested shape
+//  job request {
+//       subject: project id
+//       object: payload - type 'any'
+// }
+
+// job response {
+//   subject: inference id
+//   object: payload - type 'any'
+// }

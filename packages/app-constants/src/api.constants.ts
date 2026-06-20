@@ -6,6 +6,13 @@ export const DATABASE_DOCUMENTS = {
   AUTORIG_JOBS: 'autorigJobs',
   AUTORIG_CONVERSIONS: 'autorigConversions',
   PROJECTS: 'projects',
+  RBAC_ROLES: 'rbacRoles',
+  RBAC_PERMISSIONS: 'rbacPermissions',
+  ACL_ROLES: 'aclRoles',
+  ACL_IDENTITIES: 'aclIdentities',
+  ACL_GRANTS: 'aclGrants',
+  NODES: 'nodes',
+  FILES: 'files',
 };
 
 export const COOKIES = {

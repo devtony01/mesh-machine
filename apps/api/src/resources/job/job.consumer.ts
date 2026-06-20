@@ -68,3 +68,5 @@ export default {
     logger.info('Jobs stream consumer disposed');
   },
 };
+
+// todo: move to modal.consumer.ts

@@ -2,7 +2,9 @@
   "extends": "tsconfig/nextjs.json",
   "compilerOptions": {
     "jsx": "preserve",
-    "baseUrl": "."
+    "paths": {
+      "*": ["./src/*"],
+    },
   },
   "include": ["**/*.ts", "**/*.tsx", "**/*.json"]
 }

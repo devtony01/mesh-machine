@@ -10,7 +10,7 @@ import type { ListParams } from './store.types';
 type FiltersState = {
   params: ListParams;
   searchInput: string;
-  list: 'rig' | 'three-d' | 'convert';
+  list: 'rig' | 'three-d';
 };
 
 type FiltersActions = {
@@ -55,7 +55,6 @@ type JobListKey = FiltersState['list'];
 const listQueryKeyByList: Record<JobListKey, string> = {
   rig: 'autorig',
   'three-d': 'three-d-jobs',
-  convert: 'convert',
 };
 
 export type FiltersListenerDeps = {

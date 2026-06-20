@@ -1,8 +1,10 @@
 {
   "extends": "tsconfig/nodejs.json",
   "compilerOptions": {
-    "baseUrl": "src",
-    "rootDir": "."
+    "rootDir": ".",
+    "paths": {
+      "*": ["./src/*"],
+    },
   },
   "include": ["**/*.ts", "**/*.json"]
 }

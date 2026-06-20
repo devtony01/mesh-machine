@@ -2,6 +2,7 @@
   "name": "ship",
   "scripts": {
     "infra": "bash ./bin/start.sh mongo redis mongo-replicator",
+    "juicefs:setup": "bash ./bin/juicefs-setup.sh",
     "turbo-start": "turbo run development",
     "docker": "bash ./bin/start.sh",
     "start": "bash ./bin/run-all.sh",
